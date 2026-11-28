@@ -1,0 +1,49 @@
+{
+  "packageId": "com.abumusa.ai",
+  "host": "o1eyy3pk2a.dev.ap-jt.com",
+  "name": "Abumusa AI",
+  "launcherName": "Abumusa AI",
+  "display": "standalone",
+  "themeColor": "#0a2c66",
+  "themeColorDark": "#071427",
+  "navigationColor": "#0a2c66",
+  "navigationColorDark": "#071427",
+  "backgroundColor": "#f5f8fd",
+  "startUrl": "/chat?source=twa",
+  "iconUrl": "https://o1eyy3pk2a.dev.ap-jt.com/icons/icon-512.png",
+  "maskableIconUrl": "https://o1eyy3pk2a.dev.ap-jt.com/icons/icon-maskable-512.png",
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "New chat",
+      "short_name": "New chat",
+      "url": "/chat?source=shortcut",
+      "chosenIconUrl": "https://o1eyy3pk2a.dev.ap-jt.com/icons/icon-192.png"
+    },
+    {
+      "name": "Settings",
+      "short_name": "Settings",
+      "url": "/settings",
+      "chosenIconUrl": "https://o1eyy3pk2a.dev.ap-jt.com/icons/icon-192.png"
+    }
+  ],
+  "enableNotifications": false,
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://o1eyy3pk2a.dev.ap-jt.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "orientation": "portrait-primary",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "isChromeOSOnly": false,
+  "minSdkVersion": 23,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "retainedBundles": []
+}

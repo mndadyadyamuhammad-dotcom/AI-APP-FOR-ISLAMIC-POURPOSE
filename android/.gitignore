@@ -1,0 +1,10 @@
+# Android build artefacts and signing material — never commit these.
+android.keystore
+*.keystore
+*.jks
+*.aab
+*.apk
+.gradle/
+build/
+app/build/
+local.properties

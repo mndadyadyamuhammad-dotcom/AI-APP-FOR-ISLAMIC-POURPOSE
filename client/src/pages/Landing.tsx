@@ -11,7 +11,9 @@ import {
   ShieldIcon,
   SparkleIcon,
   ChatIcon,
+  CheckIcon,
 } from '../components/Icons';
+import { InstallButton } from '../components/InstallButton';
 
 const features = [
   {
@@ -67,6 +69,7 @@ export default function LandingPage() {
           <a href="#features">Features</a>
           <a href="#values">Values</a>
           <a href="#how">How it works</a>
+          <a href="#app">Get the app</a>
         </nav>
         <div className="landing__actions">
           {user ? (
@@ -126,6 +129,12 @@ export default function LandingPage() {
                 <ShieldIcon size={16} /> Private conversation history
               </li>
             </ul>
+            <p className="hero__powered">
+              <span className={`status-dot ${aiReady ? 'is-live' : ''}`} aria-hidden="true" />
+              {aiReady
+                ? `Connected to ${config?.ai.providerLabel ?? 'Google Gemini'} — answers are generated live`
+                : 'AI model not connected yet — the app says so instead of inventing answers'}
+            </p>
           </div>
 
           <div className="hero__panel" aria-hidden="true">
@@ -231,6 +240,60 @@ export default function LandingPage() {
           </ol>
         </section>
 
+        <section id="app" className="section section--tinted">
+          <div className="app-band">
+            <div className="app-band__copy">
+              <span className="eyebrow">Get the app</span>
+              <h2>Abumusa AI on your home screen</h2>
+              <p>
+                Abumusa AI is an installable app. Add it once and it opens full screen like a native
+                app, keeps you signed in, and shows a clear message instead of breaking when the
+                network drops. The Google Play package is generated from this same installable app,
+                so there is one codebase to trust.
+              </p>
+              <ul className="app-band__list">
+                <li>
+                  <CheckIcon size={16} /> One-tap install on Android, Chrome and Edge
+                </li>
+                <li>
+                  <CheckIcon size={16} /> Full-screen layout with no browser bars
+                </li>
+                <li>
+                  <CheckIcon size={16} /> Works offline for the app itself; answers need a connection
+                </li>
+                <li>
+                  <CheckIcon size={16} /> Private, per-account conversation history
+                </li>
+              </ul>
+              <div className="app-band__actions">
+                <InstallButton />
+                <Link to="/privacy" className="btn btn--outline btn--large">
+                  Privacy policy
+                </Link>
+              </div>
+            </div>
+            <div className="app-band__device" aria-hidden="true">
+              <div className="device">
+                <span className="device__notch" />
+                <div className="device__screen">
+                  <div className="device__bar">
+                    <LogoMark size={18} />
+                    <span>Abumusa AI</span>
+                  </div>
+                  <div className="device__msg device__msg--user">Solve 2x + 5 = 17 step by step.</div>
+                  <div className="device__msg device__msg--ai">
+                    Subtract 5 from both sides: 2x = 12. Divide by 2: x = 6. Check: 2(6) + 5 = 17. ✓
+                  </div>
+                  <div className="device__tags">
+                    <span>Mathematics</span>
+                    <span>Step by step</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="cta-band">
           <div>
             <h2>Knowledge, intelligence and beneficial innovation.</h2>
@@ -253,6 +316,7 @@ export default function LandingPage() {
           <Link to="/login">Sign in</Link>
           <a href="#features">Features</a>
           <a href="#values">Values</a>
+          <Link to="/privacy">Privacy policy</Link>
         </div>
         <p className="landing__copyright">
           © {new Date().getFullYear()} Abumusa AI. Built with care for all people.
