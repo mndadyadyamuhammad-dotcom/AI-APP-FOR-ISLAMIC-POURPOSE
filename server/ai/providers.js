@@ -112,30 +112,36 @@ async function streamOpenAiCompatible({ provider, messages, signal, onDelta }) {
   }
 }
 
-async function streamGemini({ provider, systemPrompt, messages, signal, onDelta }) {
-  const contents = messages
-    .filter((message) => message.role !== 'system')
-    .map((message) => ({
-      role: message.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: message.content }],
-    }));
+/** Model names tried in order when the configured Gemini model is unavailable. */
+const GEMINI_MODEL_FALLBACKS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
 
-  const url = `${provider.baseUrl}/models/${encodeURIComponent(provider.model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(provider.apiKey)}`;
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: { temperature: 0.6, maxOutputTokens: 2048 },
-    }),
-    signal,
-  });
+/** One Gemini streaming attempt against a specific model name. */
+async function streamGeminiModel({ provider, model, systemPrompt, contents, signal, onDelta }) {
+  const response = await fetch(
+    `${provider.baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        // Header auth keeps the API key out of URLs, access logs and proxies.
+        'x-goog-api-key': provider.apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: { temperature: 0.6, maxOutputTokens: 3072 },
+      }),
+      signal,
+    },
+  );
 
   if (!response.ok) {
     throw providerFailure(response.status, await response.text().catch(() => ''), provider.label);
   }
+
+  let produced = 0;
+  let blockedReason = '';
+  let finishReason = '';
 
   for await (const payload of readSseData(response)) {
     let parsed;
@@ -149,13 +155,66 @@ async function streamGemini({ provider, systemPrompt, messages, signal, onDelta 
         code: 'ai_provider_error',
       });
     }
-    const parts = parsed?.candidates?.[0]?.content?.parts;
+    if (parsed?.promptFeedback?.blockReason) blockedReason = parsed.promptFeedback.blockReason;
+
+    const candidate = parsed?.candidates?.[0];
+    if (candidate?.finishReason) finishReason = candidate.finishReason;
+
+    const parts = candidate?.content?.parts;
     if (Array.isArray(parts)) {
       for (const part of parts) {
-        if (typeof part?.text === 'string' && part.text.length > 0) onDelta(part.text);
+        if (typeof part?.text === 'string' && part.text.length > 0) {
+          produced += part.text.length;
+          onDelta(part.text);
+        }
       }
     }
   }
+
+  if (produced === 0) {
+    if (blockedReason || finishReason === 'SAFETY' || finishReason === 'PROHIBITED_CONTENT') {
+      throw new AiError(
+        'Gemini declined this request under its safety policy. Try rephrasing the question, or ask about a specific part of the topic.',
+        { status: 422, code: 'ai_blocked' },
+      );
+    }
+    if (finishReason === 'RECITATION') {
+      throw new AiError(
+        'Gemini stopped the answer because it would closely reproduce a source. Please ask again in your own words.',
+        { status: 422, code: 'ai_recitation' },
+      );
+    }
+    throw new AiError('Gemini returned an empty answer. Please try again or rephrase your question.', {
+      code: 'ai_empty_response',
+    });
+  }
+}
+
+async function streamGemini({ provider, systemPrompt, messages, signal, onDelta }) {
+  const contents = messages
+    .filter((message) => message.role !== 'system')
+    .map((message) => ({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: message.content }],
+    }));
+
+  const models = [provider.model, ...GEMINI_MODEL_FALLBACKS.filter((name) => name !== provider.model)];
+  let lastError = null;
+
+  for (const model of models) {
+    try {
+      return await streamGeminiModel({ provider, model, systemPrompt, contents, signal, onDelta });
+    } catch (error) {
+      lastError = error;
+      // Only a missing/renamed model is worth retrying; auth, quota and safety
+      // failures are reported to the user exactly as the provider sent them.
+      if (error?.code !== 'ai_model_not_found') throw error;
+    }
+  }
+
+  throw lastError ?? new AiError('No Gemini model was available for this request.', {
+    code: 'ai_model_not_found',
+  });
 }
 
 /**

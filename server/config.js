@@ -18,6 +18,15 @@ function readEnv(name) {
  */
 const providerCandidates = [
   {
+    id: 'gemini',
+    label: 'Google Gemini',
+    keyEnvs: ['GOOGLE_API_KEY', 'GEMINI_API_KEY'],
+    modelEnv: 'GEMINI_MODEL',
+    defaultModel: 'gemini-flash-latest',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    api: 'gemini',
+  },
+  {
     id: 'openai',
     label: 'OpenAI',
     keyEnvs: ['OPENAI_API_KEY'],
@@ -61,15 +70,6 @@ const providerCandidates = [
     defaultModel: 'mistral-large-latest',
     baseUrl: 'https://api.mistral.ai/v1',
     api: 'openai',
-  },
-  {
-    id: 'gemini',
-    label: 'Google Gemini',
-    keyEnvs: ['GOOGLE_API_KEY', 'GEMINI_API_KEY'],
-    modelEnv: 'GEMINI_MODEL',
-    defaultModel: 'gemini-2.0-flash',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    api: 'gemini',
   },
 ];
 
@@ -130,7 +130,7 @@ export const config = {
   ai: {
     provider: resolveAiProvider(),
     requiredKeyHint:
-      'OPENAI_API_KEY (or OPENROUTER_API_KEY, GROQ_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, GOOGLE_API_KEY, or AI_API_KEY with AI_BASE_URL)',
+      'GOOGLE_API_KEY for Google Gemini (or GEMINI_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, or AI_API_KEY with AI_BASE_URL)',
   },
   supabase: {
     url: supabaseUrl,

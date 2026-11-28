@@ -2,13 +2,22 @@
  * Abumusa AI service worker.
  *
  * Scope is deliberately small and safe:
- *  - the app shell (HTML, manifest, icons, built assets) is cached so the
+ *  - the app shell (HTML, manifest, icons, offline page) is cached so the
  *    installed app can open without a network connection;
  *  - /api/* requests are NEVER cached: conversations, authentication and AI
  *    replies must always come from the server.
  */
-const CACHE = 'abumusa-ai-v1';
-const PRECACHE = ['/', '/manifest.webmanifest', '/logo.svg', '/icons/icon-192.png'];
+const CACHE = 'abumusa-ai-v2';
+const OFFLINE_URL = '/offline.html';
+const PRECACHE = [
+  '/',
+  OFFLINE_URL,
+  '/manifest.webmanifest',
+  '/logo.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -37,7 +46,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Navigations: network first, fall back to the cached shell when offline.
+  // Navigations: network first, fall back to the cached shell, then offline page.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -46,7 +55,12 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((cache) => cache.put('/', copy)).catch(() => undefined);
           return response;
         })
-        .catch(() => caches.match('/').then((cached) => cached || Response.error())),
+        .catch(() =>
+          caches
+            .match('/')
+            .then((cached) => cached || caches.match(OFFLINE_URL))
+            .then((cached) => cached || Response.error()),
+        ),
     );
     return;
   }
