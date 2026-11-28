@@ -12,8 +12,8 @@ function iconProps({ size = 20, ...rest }: IconProps) {
     strokeWidth: 1.8,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
-    'aria-hidden': 'true',
-    focusable: 'false',
+    'aria-hidden': 'true' as const,
+    focusable: 'false' as const,
     ...rest,
   };
 }
