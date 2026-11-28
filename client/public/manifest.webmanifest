@@ -1,0 +1,39 @@
+{
+  "name": "Abumusa AI — Knowledge, Intelligence and Beneficial Innovation",
+  "short_name": "Abumusa AI",
+  "description": "A general-purpose AI assistant guided by Islamic values: truthful, beneficial knowledge for education, science, programming, research and everyday questions.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f8fd",
+  "theme_color": "#0a2c66",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education", "productivity", "reference"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
