@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import LandingPage from './pages/Landing';
@@ -22,6 +22,17 @@ function GuestOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * Convenience alias: people often guess /auth, /auth?mode=register or
+ * /auth?mode=login when sharing links. Send them to the real auth page
+ * instead of a dead-end 404.
+ */
+function AuthAlias() {
+  const [params] = useSearchParams();
+  const target = params.get('mode') === 'register' ? '/register' : '/login';
+  return <Navigate to={target} replace />;
+}
+
 export default function App() {
   return (
     <AppProvider>
@@ -35,6 +46,7 @@ export default function App() {
             </GuestOnly>
           }
         />
+        <Route path="/auth" element={<AuthAlias />} />
         <Route
           path="/register"
           element={
