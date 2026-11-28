@@ -1,0 +1,142 @@
+import 'dotenv/config';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const rootDir = path.resolve(here, '..');
+
+function readEnv(name) {
+  const value = process.env[name];
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : '';
+}
+
+/**
+ * Supported AI providers. The first one with a configured key is used, so the
+ * application can be switched between providers by changing one environment
+ * variable. Add a new entry here to support another OpenAI-compatible service.
+ */
+const providerCandidates = [
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    keyEnvs: ['OPENAI_API_KEY'],
+    modelEnv: 'OPENAI_MODEL',
+    defaultModel: 'gpt-4o-mini',
+    baseUrl: 'https://api.openai.com/v1',
+    api: 'openai',
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    keyEnvs: ['OPENROUTER_API_KEY'],
+    modelEnv: 'OPENROUTER_MODEL',
+    defaultModel: 'openai/gpt-4o-mini',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    api: 'openai',
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    keyEnvs: ['GROQ_API_KEY'],
+    modelEnv: 'GROQ_MODEL',
+    defaultModel: 'llama-3.3-70b-versatile',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    api: 'openai',
+  },
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    keyEnvs: ['DEEPSEEK_API_KEY'],
+    modelEnv: 'DEEPSEEK_MODEL',
+    defaultModel: 'deepseek-chat',
+    baseUrl: 'https://api.deepseek.com/v1',
+    api: 'openai',
+  },
+  {
+    id: 'mistral',
+    label: 'Mistral AI',
+    keyEnvs: ['MISTRAL_API_KEY'],
+    modelEnv: 'MISTRAL_MODEL',
+    defaultModel: 'mistral-large-latest',
+    baseUrl: 'https://api.mistral.ai/v1',
+    api: 'openai',
+  },
+  {
+    id: 'gemini',
+    label: 'Google Gemini',
+    keyEnvs: ['GOOGLE_API_KEY', 'GEMINI_API_KEY'],
+    modelEnv: 'GEMINI_MODEL',
+    defaultModel: 'gemini-2.0-flash',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+    api: 'gemini',
+  },
+];
+
+function resolveAiProvider() {
+  for (const candidate of providerCandidates) {
+    const keyEnv = candidate.keyEnvs.find((name) => readEnv(name));
+    if (!keyEnv) continue;
+    return {
+      id: candidate.id,
+      label: candidate.label,
+      api: candidate.api,
+      baseUrl: candidate.baseUrl.replace(/\/+$/, ''),
+      apiKey: readEnv(keyEnv),
+      keyEnv,
+      model: readEnv(candidate.modelEnv) || candidate.defaultModel,
+    };
+  }
+
+  // Any OpenAI-compatible gateway (self-hosted, Azure-style proxy, ...).
+  const customKey = readEnv('AI_API_KEY');
+  const customBase = readEnv('AI_BASE_URL');
+  if (customKey && customBase) {
+    return {
+      id: 'custom',
+      label: 'Custom OpenAI-compatible endpoint',
+      api: 'openai',
+      baseUrl: customBase.replace(/\/+$/, ''),
+      apiKey: customKey,
+      keyEnv: 'AI_API_KEY',
+      model: readEnv('AI_MODEL') || 'gpt-4o-mini',
+    };
+  }
+
+  return null;
+}
+
+const supabaseUrl = readEnv('SUPABASE_URL');
+const supabaseAnonKey = readEnv('SUPABASE_ANON_KEY');
+const supabaseServiceRoleKey = readEnv('SUPABASE_SERVICE_ROLE_KEY');
+
+const supabaseMissing = [];
+if (!supabaseUrl) supabaseMissing.push('SUPABASE_URL');
+if (!supabaseAnonKey) supabaseMissing.push('SUPABASE_ANON_KEY');
+if (!supabaseServiceRoleKey) supabaseMissing.push('SUPABASE_SERVICE_ROLE_KEY');
+
+const sessionSecret = readEnv('SESSION_SECRET');
+const generatedSecret = !sessionSecret;
+
+export const config = {
+  port: Number(process.env.PORT || 3000),
+  nodeEnv: process.env.NODE_ENV || 'development',
+  isProduction: (process.env.NODE_ENV || 'development') === 'production',
+  rootDir,
+  clientDist: path.join(rootDir, 'client', 'dist'),
+  dataDir: readEnv('DATA_DIR') || path.join(here, 'data'),
+  sessionSecret: sessionSecret || crypto.randomBytes(32).toString('hex'),
+  sessionSecretGenerated: generatedSecret,
+  ai: {
+    provider: resolveAiProvider(),
+    requiredKeyHint:
+      'OPENAI_API_KEY (or OPENROUTER_API_KEY, GROQ_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, GOOGLE_API_KEY, or AI_API_KEY with AI_BASE_URL)',
+  },
+  supabase: {
+    url: supabaseUrl,
+    anonKey: supabaseAnonKey,
+    serviceRoleKey: supabaseServiceRoleKey,
+    missing: supabaseMissing,
+    enabled: supabaseMissing.length === 0,
+  },
+};
