@@ -132,7 +132,7 @@ export default function LandingPage() {
             <p className="hero__powered">
               <span className={`status-dot ${aiReady ? 'is-live' : ''}`} aria-hidden="true" />
               {aiReady
-                ? `Connected to ${config?.ai.providerLabel ?? 'Google Gemini'} — answers are generated live`
+                ? `Connected to ${config?.ai.provider ?? 'Google Gemini'} — answers are generated live`
                 : 'AI model not connected yet — the app says so instead of inventing answers'}
             </p>
           </div>
