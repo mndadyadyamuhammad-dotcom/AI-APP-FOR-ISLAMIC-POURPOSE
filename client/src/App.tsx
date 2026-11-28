@@ -5,6 +5,7 @@ import LandingPage from './pages/Landing';
 import ChatPage from './pages/Chat';
 import SettingsPage from './pages/Settings';
 import NotFoundPage from './pages/NotFound';
+import PrivacyPage from './pages/Privacy';
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/Auth';
 import { PageLoader } from './components/Loader';
 
@@ -47,6 +48,7 @@ export default function App() {
           }
         />
         <Route path="/auth" element={<AuthAlias />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route
           path="/register"
           element={
