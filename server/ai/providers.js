@@ -9,11 +9,39 @@ export class AiError extends Error {
   }
 }
 
+/** Pulls the provider's own human-readable message out of a JSON error body. */
+function providerDetail(bodyText) {
+  try {
+    const parsed = JSON.parse(String(bodyText || ''));
+    const message = parsed?.error?.message ?? parsed?.message;
+    return typeof message === 'string' ? message.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+  } catch {
+    return '';
+  }
+}
+
 function providerFailure(status, bodyText, label) {
   const snippet = String(bodyText || '').replace(/\s+/g, ' ').slice(0, 240);
-  if (status === 401 || status === 403) {
+  const detail = providerDetail(bodyText);
+
+  if (status === 401) {
     return new AiError(
       `The ${label} API key was rejected. Check the key configured for this deployment.`,
+      { code: 'ai_auth_failed' },
+    );
+  }
+
+  if (status === 403) {
+    // A valid key is still refused when the provider project has no free-tier
+    // access or billing enabled. Report that accurately instead of blaming the key.
+    if (/free tier|billing|paid tier|project-unavailable/i.test(`${detail} ${snippet}`)) {
+      return new AiError(
+        `${label} accepts this key, but the API project has no free-tier access. Enable billing for the project that owns the key, or use a key from a project that includes the free tier.${detail ? ` Provider message: ${detail}` : ''}`,
+        { status: 402, code: 'ai_billing_required' },
+      );
+    }
+    return new AiError(
+      `The ${label} key is valid but this request is not permitted for it. Check the key's API restrictions.${detail ? ` Provider message: ${detail}` : ''}`,
       { code: 'ai_auth_failed' },
     );
   }
