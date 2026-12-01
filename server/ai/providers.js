@@ -57,6 +57,14 @@ function providerFailure(status, bodyText, label) {
       { code: 'ai_model_not_found' },
     );
   }
+  if (status === 500 || status === 502 || status === 503 || status === 504) {
+    // Capacity and gateway hiccups are temporary, so they get a plain-language
+    // message and the caller may retry another model.
+    return new AiError(
+      `${label} is temporarily busy or overloaded. Please try again in a moment.`,
+      { status: 503, code: 'ai_provider_overloaded' },
+    );
+  }
   return new AiError(
     `${label} returned an error (${status}). ${snippet || 'No further detail was provided.'}`,
     { code: 'ai_provider_error' },
@@ -142,6 +150,20 @@ async function streamOpenAiCompatible({ provider, messages, signal, onDelta }) {
 
 /** Model names tried in order when the configured Gemini model is unavailable. */
 const GEMINI_MODEL_FALLBACKS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+
+/**
+ * A different model name is worth trying when the configured one is missing or
+ * when the provider is momentarily overloaded on that model. Auth, billing and
+ * safety failures are never retried.
+ */
+function isModelRetryable(error) {
+  if (!error) return false;
+  return (
+    error.code === 'ai_model_not_found' ||
+    error.code === 'ai_provider_overloaded' ||
+    error.code === 'ai_rate_limited'
+  );
+}
 
 /** One Gemini streaming attempt against a specific model name. */
 async function streamGeminiModel({ provider, model, systemPrompt, contents, signal, onDelta }) {
@@ -230,13 +252,25 @@ async function streamGemini({ provider, systemPrompt, messages, signal, onDelta 
   let lastError = null;
 
   for (const model of models) {
+    let streamed = 0;
     try {
-      return await streamGeminiModel({ provider, model, systemPrompt, contents, signal, onDelta });
+      return await streamGeminiModel({
+        provider,
+        model,
+        systemPrompt,
+        contents,
+        signal,
+        onDelta: (text) => {
+          streamed += text.length;
+          onDelta(text);
+        },
+      });
     } catch (error) {
       lastError = error;
-      // Only a missing/renamed model is worth retrying; auth, quota and safety
-      // failures are reported to the user exactly as the provider sent them.
-      if (error?.code !== 'ai_model_not_found') throw error;
+      // Never retry after text reached the user, or they would see the answer
+      // twice. Otherwise fall through to the next model name.
+      if (streamed > 0 || !isModelRetryable(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 350));
     }
   }
 
