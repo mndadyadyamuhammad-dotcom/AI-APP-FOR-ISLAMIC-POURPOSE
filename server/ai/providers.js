@@ -148,8 +148,18 @@ async function streamOpenAiCompatible({ provider, messages, signal, onDelta }) {
   }
 }
 
-/** Model names tried in order when the configured Gemini model is unavailable. */
-const GEMINI_MODEL_FALLBACKS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+/**
+ * Model names tried in order when the configured Gemini model is unavailable.
+ * Google retires older models for new API accounts ("no longer available to
+ * new users"), so this tracks the rolling aliases plus recent numbered models.
+ */
+const GEMINI_MODEL_FALLBACKS = [
+  'gemini-flash-latest',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash',
+  'gemini-flash-lite-latest',
+  'gemini-2.5-flash-lite',
+];
 
 /**
  * A different model name is worth trying when the configured one is missing or
@@ -250,6 +260,9 @@ async function streamGemini({ provider, systemPrompt, messages, signal, onDelta 
 
   const models = [provider.model, ...GEMINI_MODEL_FALLBACKS.filter((name) => name !== provider.model)];
   let lastError = null;
+  // A retired model name (404) says nothing about service health, so an
+  // overload reported by another model is the more useful final error.
+  let capacityError = null;
 
   for (const model of models) {
     let streamed = 0;
@@ -267,6 +280,7 @@ async function streamGemini({ provider, systemPrompt, messages, signal, onDelta 
       });
     } catch (error) {
       lastError = error;
+      if (error?.code === 'ai_provider_overloaded' && !capacityError) capacityError = error;
       // Never retry after text reached the user, or they would see the answer
       // twice. Otherwise fall through to the next model name.
       if (streamed > 0 || !isModelRetryable(error)) throw error;
@@ -274,7 +288,7 @@ async function streamGemini({ provider, systemPrompt, messages, signal, onDelta 
     }
   }
 
-  throw lastError ?? new AiError('No Gemini model was available for this request.', {
+  throw capacityError ?? lastError ?? new AiError('No Gemini model was available for this request.', {
     code: 'ai_model_not_found',
   });
 }
