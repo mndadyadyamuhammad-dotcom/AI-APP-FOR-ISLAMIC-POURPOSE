@@ -104,6 +104,54 @@ function providerFailure(status, bodyText, label) {
   );
 }
 
+/**
+ * Google now issues two kinds of credential: classic `AIza…` API keys and newer
+ * `AQ.` "auth keys". Classic keys authenticate with the `x-goog-api-key` header;
+ * the newer auth keys are OAuth-style and are also accepted as a Bearer token.
+ * Return both schemes so a credential-type mismatch can never be mistaken for an
+ * invalid key or an ineligible project.
+ */
+export function geminiAuthHeaders(apiKey) {
+  const key = String(apiKey || '');
+  const apiKeyHeader = { 'x-goog-api-key': key };
+  const bearerHeader = { Authorization: `Bearer ${key}` };
+  return key.startsWith('AQ.') ? [bearerHeader, apiKeyHeader] : [apiKeyHeader, bearerHeader];
+}
+
+/**
+ * True when trying the other auth scheme could plausibly succeed. A project
+ * free-tier/billing flag is not a credential problem, so it is never retried.
+ */
+function schemeMayDiffer(status, bodyText) {
+  if (status === 401) return true;
+  if (status !== 403) return false;
+  const text = String(bodyText || '');
+  if (/free tier|billing|paid tier|project-unavailable/i.test(text)) return false;
+  return /unauthenticated|access_token_type|credential|api[_ ]?key/i.test(text);
+}
+
+/** POSTs to Gemini, falling back to the other auth scheme when the key type needs it. */
+async function geminiPost(provider, url, payload, signal) {
+  const variants = geminiAuthHeaders(provider.apiKey);
+  let failure = null;
+
+  for (let index = 0; index < variants.length; index += 1) {
+    const response = await safeFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...variants[index] },
+      body: payload,
+      signal,
+    });
+    if (response.ok) return response;
+
+    const text = await response.text().catch(() => '');
+    failure = { status: response.status, text };
+    if (!schemeMayDiffer(response.status, text)) break;
+  }
+
+  throw providerFailure(failure.status, failure.text, provider.label);
+}
+
 /** Reads a text/event-stream response and yields each `data:` payload. */
 async function* readSseData(response) {
   if (!response.body) throw new AiError('The AI provider returned an empty stream.', { code: 'ai_empty_response' });
@@ -265,27 +313,16 @@ function isModelRetryable(error) {
 }
 
 async function streamGeminiModel({ provider, model, systemPrompt, contents, signal, onDelta, onUsage }) {
-  const response = await safeFetch(
+  const response = await geminiPost(
+    provider,
     `${provider.baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        // Header auth keeps the API key out of URLs, access logs and proxies.
-        'x-goog-api-key': provider.apiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: { temperature: 0.65, maxOutputTokens: 4096 },
-      }),
-      signal,
-    },
+    JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: { temperature: 0.65, maxOutputTokens: 4096 },
+    }),
+    signal,
   );
-
-  if (!response.ok) {
-    throw providerFailure(response.status, await response.text().catch(() => ''), provider.label);
-  }
 
   let produced = 0;
   let blockedReason = '';
