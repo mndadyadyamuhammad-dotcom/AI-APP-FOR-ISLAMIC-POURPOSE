@@ -101,6 +101,38 @@ router.get('/ai/diagnostics', async (req, res) => {
   res.json(report);
 });
 
+/**
+ * Key-free provider catalog plus the owner's saved choice. This lets the owner
+ * switch between Gemini, Groq, OpenRouter and the other supported providers from
+ * the interface, without editing environment variables or deleting a key.
+ */
+router.get('/ai/providers', async (req, res) => {
+  res.json({ active: getActiveProviderId(), providers: providerCatalog() });
+});
+
+router.post('/ai/provider', async (req, res) => {
+  const requested = typeof req.body?.providerId === 'string' ? req.body.providerId : '';
+  try {
+    const active = await setActiveProviderId(requested);
+    await store
+      .logEvent({
+        level: 'info',
+        code: 'ai_provider_selected',
+        message: `Active AI provider set to ${active || 'automatic'}.`,
+        userId: req.user.id,
+        meta: { route: 'admin-provider' },
+      })
+      .catch(() => undefined);
+    res.json({ ok: true, active, providers: providerCatalog() });
+  } catch (selectionError) {
+    throw new HttpError(
+      400,
+      selectionError instanceof Error ? selectionError.message : 'The provider could not be changed.',
+      'ai_provider_invalid',
+    );
+  }
+});
+
 router.post('/test', async (req, res) => {
   const started = Date.now();
   try {
