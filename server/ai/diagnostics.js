@@ -23,16 +23,29 @@ import { GEMINI_MODEL_FALLBACKS } from './providers.js';
 const PROBE_TIMEOUT_MS = 20_000;
 
 const FREE_TIER_REMEDY = [
-  'Open https://aistudio.google.com/apikey and sign in with your Google account.',
-  'Click "Create API key", then choose "Create API key in new project" (a new AI Studio project is eligible for the free tier; imported Google Cloud projects often are not).',
-  'Copy the new key (it starts with AIza…) and save it in Settings → Environment variables as GOOGLE_API_KEY.',
-  'Redeploy the app, then press "Check free-tier eligibility" again here.',
+  'Open https://aistudio.google.com/projects and find the project that owns this key (an unverified project shows "Verification needed").',
+  'Click "Verify project" (or open the verification link in the provider detail above), then click "Verify device".',
+  'Scan the QR code with an Android phone or an iPhone running iOS 16.4+. No app install, phone number or payment is required, and desktop or emulator devices cannot complete this step.',
+  'Wait for the "Project verified" confirmation, then press "Check free-tier eligibility" again. The same key starts working — no new key and no billing.',
 ];
 
 const VERIFICATION_REMEDY = [
-  'If AI Studio shows your account or project as unverified, complete the verification prompt it displays (usually a phone number or payment-profile check). Verification does not itself charge for API use.',
-  'Projects created in a region where the Gemini API free tier is not offered cannot use the free tier. Check https://ai.google.dev/gemini-api/docs/available-regions.',
+  'This is a free mobile QR check, not a payment. Google documents it at https://ai.google.dev/gemini-api/docs/verification.',
+  'Creating another API key inside the same unverified project does NOT bypass it: Google applies verification at the Google Cloud project level.',
+  'If the scan is refused ("couldn\'t verify this project with your device"), try another eligible phone or retry later — each device can verify a limited number of projects.',
 ];
+
+/** Pulls the per-project verification link Google returns inside its 403 body. */
+function verificationLinkOf(detail) {
+  const match = String(detail || '').match(/https:\/\/aistudio\.google\.com\/verify[^\s"'<>]*/i);
+  return match ? match[0].replace(/[.,)]+$/, '') : '';
+}
+
+/** Extracts the project number from "Project 123… must be verified". */
+function projectNumberOf(detail) {
+  const match = String(detail || '').match(/Project\s+(\d{6,})\s+must be verified/i);
+  return match ? match[1] : '';
+}
 
 function withTimeout(ms) {
   const controller = new AbortController();
@@ -229,12 +242,17 @@ export async function probeGeminiFreeTier() {
   }
 
   if (sawFreeTierProblem) {
+    const verificationLink = verificationLinkOf(lastDetail);
+    const projectNumber = projectNumberOf(lastDetail);
     return {
       ...base,
       verdict: 'free_tier_unavailable',
-      summary:
-        'The key is accepted, but the Google Cloud project that owns it is not eligible for the Gemini free tier. Billing is not required — a new AI Studio project fixes this.',
+      summary: verificationLink
+        ? 'The key is valid, but this Google Cloud project is not verified, so Google refuses free-tier requests. A free mobile QR check fixes it — no billing needed.'
+        : 'The key is accepted, but the Google Cloud project that owns it is not eligible for the Gemini free tier. Billing is not required to fix this.',
       detail: lastDetail,
+      verificationLink,
+      projectNumber,
       remedy: FREE_TIER_REMEDY,
       verificationNotes: VERIFICATION_REMEDY,
     };
@@ -247,8 +265,8 @@ export async function probeGeminiFreeTier() {
       summary: 'The project is reachable, but every candidate model is unavailable to this key.',
       detail: lastDetail,
       remedy: [
-        'Open https://aistudio.google.com/apikey, create a key in a new project, and save it as GOOGLE_API_KEY.',
-        'Alternatively set GEMINI_MODEL in Settings → Environment variables to a model listed in the models endpoint above.',
+        'Verify the project with a phone: open https://aistudio.google.com/projects, choose the project, click "Verify project", and scan the QR code. This is free and needs no payment.',
+        'If the model itself is retired for new accounts, set GEMINI_MODEL in Settings → Environment variables to a model listed by the models endpoint above.',
       ],
     };
   }
@@ -260,7 +278,7 @@ export async function probeGeminiFreeTier() {
     detail: lastDetail,
     remedy: [
       'Retry in a moment: 429/5xx responses are temporary rate limits or provider load.',
-      'If it persists, create a fresh key in a new AI Studio project and save it as GOOGLE_API_KEY.',
+      'If it persists, check the project verification state at https://aistudio.google.com/projects — an unverified free-tier project must be verified by scanning a QR code with a phone.',
     ],
   };
 }
