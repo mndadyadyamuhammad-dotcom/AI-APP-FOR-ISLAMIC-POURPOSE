@@ -115,7 +115,12 @@ export function geminiAuthHeaders(apiKey) {
   const key = String(apiKey || '');
   const apiKeyHeader = { 'x-goog-api-key': key };
   const bearerHeader = { Authorization: `Bearer ${key}` };
-  return key.startsWith('AQ.') ? [bearerHeader, apiKeyHeader] : [apiKeyHeader, bearerHeader];
+  // Live probing shows `x-goog-api-key` is the scheme Gemini accepts for BOTH
+  // classic `AIza...` keys and newer `AQ.` auth keys (Bearer answers 401
+  // "Expected OAuth 2 access token"). Always try the header first so a normal
+  // message costs exactly one provider request; Bearer stays as a fallback for
+  // a credential type that genuinely needs it.
+  return [apiKeyHeader, bearerHeader];
 }
 
 /**
