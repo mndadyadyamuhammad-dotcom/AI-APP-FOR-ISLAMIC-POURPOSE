@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { config } from '../config.js';
+import { config, getActiveProviderId, providerCatalog, setActiveProviderId } from '../config.js';
 import { store, storeMode, storeWarning } from '../store/index.js';
 import { getAiStatus, streamChat, AiError } from '../ai/providers.js';
 import { probeGeminiFreeTier } from '../ai/diagnostics.js';
