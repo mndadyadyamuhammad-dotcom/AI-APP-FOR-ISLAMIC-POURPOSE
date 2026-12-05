@@ -209,7 +209,7 @@ export default function ChatPage() {
     const isRegenerate = Boolean(options.regenerate);
 
     if (!isRegenerate && !text && attachments.length === 0) return;
-    if (!isRegenerate && !aiReady) {
+    if (!isRegenerate && aiStatus && !aiStatus.configured) {
       setError(
         `The AI provider is not configured on the server yet. Add ${aiStatus?.requiredKey || 'GOOGLE_API_KEY'} in the hosting environment variables, then reload this page.`,
       );
