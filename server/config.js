@@ -74,7 +74,18 @@ const providerCandidates = [
 ];
 
 function resolveAiProvider() {
-  for (const candidate of providerCandidates) {
+  // An explicit choice wins over the default order. This lets an operator move to
+  // another provider WITHOUT deleting a key that is configured but refused by
+  // its vendor (for example a Gemini project flagged as free-tier ineligible).
+  const preferred = readEnv('AI_PROVIDER').toLowerCase();
+  const ordered = preferred
+    ? [
+        ...providerCandidates.filter((c) => c.id === preferred),
+        ...providerCandidates.filter((c) => c.id !== preferred),
+      ]
+    : providerCandidates;
+
+  for (const candidate of ordered) {
     const keyEnv = candidate.keyEnvs.find((name) => readEnv(name));
     if (!keyEnv) continue;
     return {
@@ -132,7 +143,7 @@ export const config = {
     // A server-side deadline so a stalled provider can never hang a request.
     timeoutMs: Math.max(10_000, Number(readEnv('AI_TIMEOUT_MS') || 120_000)),
     requiredKeyHint:
-      'GOOGLE_API_KEY for Google Gemini (or GEMINI_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, or AI_API_KEY with AI_BASE_URL)',
+      'AI_PROVIDER to choose one explicitly (gemini, openai, openrouter, groq, deepseek, mistral), GOOGLE_API_KEY for Google Gemini (or GEMINI_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, or AI_API_KEY with AI_BASE_URL)',
   },
   // Comma-separated list of administrator emails. When empty, the earliest
   // registered account is treated as the owner so a fresh install still has an
