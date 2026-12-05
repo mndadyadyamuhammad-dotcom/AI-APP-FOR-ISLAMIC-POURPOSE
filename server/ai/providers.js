@@ -247,8 +247,9 @@ function openAiContent(message) {
 async function streamOpenAiCompatible({ provider, systemPrompt, messages, signal, onDelta }) {
   const headers = {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${provider.apiKey}`,
   };
+  // A key-free endpoint (for example Pollinations) must not receive a bearer token.
+  if (provider.apiKey) headers.Authorization = `Bearer ${provider.apiKey}`;
   if (provider.id === 'openrouter') {
     headers['HTTP-Referer'] = 'https://abumusa.ai';
     headers['X-Title'] = 'Abumusa AI';
