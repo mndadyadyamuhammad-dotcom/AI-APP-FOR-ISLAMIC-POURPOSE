@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import type { AdminOverview, FreeTierReport } from '../lib/types';
+import type { AdminOverview, AiProviderOption, FreeTierReport } from '../lib/types';
 import { WorkspaceLayout } from '../components/WorkspaceLayout';
 import { AlertIcon, Spinner } from '../components/Loader';
 import { ShieldCheckIcon } from '../components/WorkspaceIcons';
@@ -24,11 +24,18 @@ export default function AdminPage() {
   const [test, setTest] = useState<TestResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [report, setReport] = useState<FreeTierReport | null>(null);
+  const [providers, setProviders] = useState<AiProviderOption[]>([]);
+  const [activeProvider, setActiveProvider] = useState('');
+  const [savingProvider, setSavingProvider] = useState(false);
+  const [providerNotice, setProviderNotice] = useState<string | null>(null);
 
   const load = async () => {
     try {
       const data = await api.adminOverview();
       setOverview(data);
+      const catalog = await api.adminAiProviders();
+      setProviders(catalog.providers);
+      setActiveProvider(catalog.active || '');
     } catch (loadError) {
       const message = loadError instanceof Error ? loadError.message : 'The admin overview could not load.';
       setError(message);
@@ -68,6 +75,26 @@ export default function AdminPage() {
       setError(checkError instanceof Error ? checkError.message : 'The free-tier check could not run.');
     } finally {
       setChecking(false);
+    }
+  };
+
+  const saveProvider = async () => {
+    setSavingProvider(true);
+    setProviderNotice(null);
+    try {
+      const result = await api.adminSetProvider(activeProvider);
+      setProviders(result.providers);
+      setActiveProvider(result.active || '');
+      const chosen = result.providers.find((option) => option.id === result.active);
+      setProviderNotice(
+        result.active
+          ? `Saved. ${chosen?.label || result.active} now answers chats.`
+          : 'Saved. The app will use the first provider that has a configured key.',
+      );
+    } catch (saveError) {
+      setProviderNotice(saveError instanceof Error ? saveError.message : 'The provider could not be changed.');
+    } finally {
+      setSavingProvider(false);
     }
   };
 
@@ -191,6 +218,46 @@ export default function AdminPage() {
               </p>
             </div>
           </div>
+        ) : null}
+
+        {overview ? (
+          <section className="card">
+            <div className="card__head">
+              <h2>Active AI provider</h2>
+            </div>
+            <p className="muted">
+              Choose which configured provider answers chats. Gemini stays available as an option — switching never deletes a key.
+              Providers without a key are disabled until that key is added.
+            </p>
+            <label className="field">
+              <span>Provider</span>
+              <select value={activeProvider} onChange={(event) => setActiveProvider(event.target.value)}>
+                <option value="">Automatic (first configured key)</option>
+                {providers.map((option) => (
+                  <option key={option.id} value={option.id} disabled={!option.configured}>
+                    {option.label}
+                    {option.configured ? ` — ${option.model}` : ` — add ${option.keyEnvs.join(' or ')}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="page__actions">
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => void saveProvider()}
+                disabled={savingProvider}
+              >
+                {savingProvider ? <Spinner size={16} /> : null}
+                {savingProvider ? 'Saving…' : 'Save provider'}
+              </button>
+            </div>
+            {providerNotice ? (
+              <p className="muted" role="status">
+                {providerNotice}
+              </p>
+            ) : null}
+          </section>
         ) : null}
 
         {loading ? (
