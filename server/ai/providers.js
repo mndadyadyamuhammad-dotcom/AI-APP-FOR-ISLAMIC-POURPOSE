@@ -1,4 +1,4 @@
-import { config } from '../config.js';
+import { config, getActiveProvider, getActiveProviderId } from '../config.js';
 
 /**
  * Provider layer for Abumusa AI.
@@ -437,7 +437,7 @@ async function streamGemini({ provider, systemPrompt, messages, signal, onDelta,
  * cannot hang forever, and client aborts (Stop button) propagate immediately.
  */
 export async function streamChat({ systemPrompt, messages, signal, onDelta, onUsage, model }) {
-  const provider = config.ai.provider;
+  const provider = getActiveProvider();
   if (!provider) {
     throw new AiError('No AI provider is configured on the server.', {
       status: 503,
@@ -486,7 +486,7 @@ export async function streamChat({ systemPrompt, messages, signal, onDelta, onUs
  * the route can persist it and hand back a real file URL.
  */
 export async function generateImage({ prompt, signal }) {
-  const provider = config.ai.provider;
+  const provider = getActiveProvider();
   if (!provider) {
     throw new AiError('No AI provider is configured on the server.', {
       status: 503,
@@ -545,22 +545,25 @@ export async function generateImage({ prompt, signal }) {
 }
 
 export function getAiStatus() {
-  const provider = config.ai.provider;
+  const provider = getActiveProvider();
+  const selection = getActiveProviderId();
   if (!provider) {
     return {
       configured: false,
       provider: null,
       providerId: null,
+      selection,
       model: null,
       requiredKey: config.ai.requiredKeyHint,
       imageGeneration: false,
-      hint: `Add ${config.ai.requiredKeyHint || 'an AI provider key'} to the server environment variables, then restart the app.`,
+      hint: 'Add a free provider key such as GROQ_API_KEY or OPENROUTER_API_KEY (or GEMINI_API_KEY) in Settings → Environment variables, then restart the app.',
     };
   }
   return {
     configured: true,
     provider: provider.label,
     providerId: provider.id,
+    selection,
     model: provider.model,
     imageGeneration: provider.api === 'gemini',
     models: provider.api === 'gemini' ? [provider.model, ...GEMINI_MODEL_FALLBACKS] : [provider.model],
