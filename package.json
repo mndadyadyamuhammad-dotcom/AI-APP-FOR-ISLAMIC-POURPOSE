@@ -8,7 +8,12 @@
     "client"
   ],
   "overrides": {
-    "katex": "^0.19.1"
+    "rehype-katex": {
+      "katex": "$katex"
+    },
+    "micromark-extension-math": {
+      "katex": "$katex"
+    }
   },
   "engines": {
     "node": ">=20.19"
