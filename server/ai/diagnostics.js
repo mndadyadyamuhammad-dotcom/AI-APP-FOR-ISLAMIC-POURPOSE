@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { config } from '../config.js';
+import { config, providerById } from '../config.js';
 import { GEMINI_MODEL_FALLBACKS, geminiAuthHeaders } from './providers.js';
 
 /**
@@ -167,7 +167,10 @@ function textOf(parsed) {
  * Never returns the API key itself.
  */
 export async function probeGeminiFreeTier() {
-  const provider = config.ai.provider;
+  // The Gemini free-tier probe is always about Gemini specifically, so it keeps
+  // working even when the owner has switched the active provider to Groq or
+  // OpenRouter.
+  const provider = providerById('gemini');
   const startedAt = Date.now();
 
   if (!provider || provider.api !== 'gemini') {
