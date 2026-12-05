@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -73,11 +74,32 @@ const providerCandidates = [
   },
 ];
 
-function resolveAiProvider() {
+function buildCustomProvider() {
+  // Any OpenAI-compatible gateway (self-hosted, Azure-style proxy, ...).
+  const customKey = readEnv('AI_API_KEY');
+  const customBase = readEnv('AI_BASE_URL');
+  if (!customKey || !customBase) return null;
+  return {
+    id: 'custom',
+    label: 'Custom OpenAI-compatible endpoint',
+    api: 'openai',
+    baseUrl: customBase.replace(/\/+$/, ''),
+    apiKey: customKey,
+    keyEnv: 'AI_API_KEY',
+    model: readEnv('AI_MODEL') || 'gpt-4o-mini',
+  };
+}
+
+function resolveAiProvider(explicitId) {
   // An explicit choice wins over the default order. This lets an operator move to
   // another provider WITHOUT deleting a key that is configured but refused by
   // its vendor (for example a Gemini project flagged as free-tier ineligible).
-  const preferred = readEnv('AI_PROVIDER').toLowerCase();
+  // `explicitId` is the owner's saved runtime choice; AI_PROVIDER is the
+  // deployment-level default used when no choice has been saved yet.
+  const preferred = String(explicitId || readEnv('AI_PROVIDER')).trim().toLowerCase();
+
+  if (preferred === 'custom') return buildCustomProvider();
+
   const ordered = preferred
     ? [
         ...providerCandidates.filter((c) => c.id === preferred),
@@ -99,22 +121,126 @@ function resolveAiProvider() {
     };
   }
 
-  // Any OpenAI-compatible gateway (self-hosted, Azure-style proxy, ...).
-  const customKey = readEnv('AI_API_KEY');
-  const customBase = readEnv('AI_BASE_URL');
-  if (customKey && customBase) {
+  return buildCustomProvider();
+}
+
+/* ------------------------- active provider selection ---------------------- */
+// The owner can switch providers from the Administration page without editing
+// environment variables or redeploying. The choice is persisted next to the
+// other runtime data so it survives a restart.
+const dataDir = readEnv('DATA_DIR') || path.join(here, 'data');
+const activeProviderFile = path.join(dataDir, 'ai-provider.json');
+
+function readPersistedProviderId() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(activeProviderFile, 'utf8'));
+    return typeof parsed?.providerId === 'string' && parsed.providerId ? parsed.providerId : null;
+  } catch {
+    return null;
+  }
+}
+
+let activeProviderId = readPersistedProviderId();
+
+export function getActiveProviderId() {
+  return activeProviderId;
+}
+
+function allProviderIds() {
+  return [...providerCandidates.map((c) => c.id), 'custom'];
+}
+
+/**
+ * Key-free description of every supported provider so the owner can choose one
+ * from the interface. Key VALUES never leave the server; only the name of the
+ * environment variable that supplies the key is exposed.
+ */
+export function providerCatalog() {
+  const catalog = providerCandidates.map((candidate) => {
+    const keyEnv = candidate.keyEnvs.find((name) => readEnv(name)) || null;
     return {
-      id: 'custom',
-      label: 'Custom OpenAI-compatible endpoint',
-      api: 'openai',
-      baseUrl: customBase.replace(/\/+$/, ''),
-      apiKey: customKey,
-      keyEnv: 'AI_API_KEY',
-      model: readEnv('AI_MODEL') || 'gpt-4o-mini',
+      id: candidate.id,
+      label: candidate.label,
+      api: candidate.api,
+      keyEnv,
+      keyEnvs: candidate.keyEnvs,
+      configured: Boolean(keyEnv),
+      model: readEnv(candidate.modelEnv) || candidate.defaultModel,
+      defaultModel: candidate.defaultModel,
+      supportsImages: candidate.api === 'gemini',
     };
+  });
+
+  const custom = buildCustomProvider();
+  catalog.push({
+    id: 'custom',
+    label: 'Custom OpenAI-compatible endpoint',
+    api: 'openai',
+    keyEnv: custom ? 'AI_API_KEY' : null,
+    keyEnvs: ['AI_API_KEY', 'AI_BASE_URL'],
+    configured: Boolean(custom),
+    model: readEnv('AI_MODEL') || 'gpt-4o-mini',
+    defaultModel: 'gpt-4o-mini',
+    supportsImages: false,
+  });
+
+  return catalog;
+}
+
+/** The provider the application is currently using, after runtime selection. */
+export function getActiveProvider() {
+  return resolveAiProvider(activeProviderId);
+}
+
+/** Resolve one named provider regardless of which one is currently active. */
+export function providerById(id) {
+  const wanted = String(id || '').trim().toLowerCase();
+  if (!wanted) return null;
+  if (wanted === 'custom') return buildCustomProvider();
+  const candidate = providerCandidates.find((c) => c.id === wanted);
+  if (!candidate) return null;
+  const keyEnv = candidate.keyEnvs.find((name) => readEnv(name));
+  if (!keyEnv) return null;
+  return {
+    id: candidate.id,
+    label: candidate.label,
+    api: candidate.api,
+    baseUrl: candidate.baseUrl.replace(/\/+$/, ''),
+    apiKey: readEnv(keyEnv),
+    keyEnv,
+    model: readEnv(candidate.modelEnv) || candidate.defaultModel,
+  };
+}
+
+/**
+ * Persist the owner's provider choice. An empty value clears the override so the
+ * automatic order (AI_PROVIDER, then the first configured key) applies again.
+ * A provider without a configured key is rejected so the app cannot be pointed
+ * at a provider that will only fail at chat time.
+ */
+export async function setActiveProviderId(id) {
+  const value = String(id || '').trim().toLowerCase();
+  if (value && !allProviderIds().includes(value)) {
+    throw new Error(`Unknown AI provider "${id}". Choose one of: ${allProviderIds().join(', ')}.`);
+  }
+  if (value && !providerById(value)) {
+    const entry = providerCatalog().find((item) => item.id === value);
+    const keyNames = entry?.keyEnvs?.join(' or ') || 'its API key';
+    throw new Error(
+      `No API key is configured for ${entry?.label || value}. Add ${keyNames} in Settings → Environment variables, then select it.`,
+    );
   }
 
-  return null;
+  activeProviderId = value || null;
+  await fs.promises.mkdir(dataDir, { recursive: true });
+  const tmp = `${activeProviderFile}.tmp`;
+  await fs.promises.writeFile(
+    tmp,
+    JSON.stringify({ providerId: activeProviderId, updatedAt: new Date().toISOString() }, null, 2),
+    'utf8',
+  );
+  await fs.promises.rename(tmp, activeProviderFile);
+  return activeProviderId;
 }
 
 const supabaseUrl = readEnv('SUPABASE_URL');
@@ -135,11 +261,11 @@ export const config = {
   isProduction: (process.env.NODE_ENV || 'development') === 'production',
   rootDir,
   clientDist: path.join(rootDir, 'client', 'dist'),
-  dataDir: readEnv('DATA_DIR') || path.join(here, 'data'),
+  dataDir,
   sessionSecret: sessionSecret || crypto.randomBytes(32).toString('hex'),
   sessionSecretGenerated: generatedSecret,
   ai: {
-    provider: resolveAiProvider(),
+    provider: resolveAiProvider(activeProviderId),
     // A server-side deadline so a stalled provider can never hang a request.
     timeoutMs: Math.max(10_000, Number(readEnv('AI_TIMEOUT_MS') || 120_000)),
     requiredKeyHint:
@@ -153,7 +279,7 @@ export const config = {
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean),
   uploads: {
-    dir: path.join(readEnv('DATA_DIR') || path.join(here, 'data'), 'uploads'),
+    dir: path.join(dataDir, 'uploads'),
     maxBytes: Math.max(1024, Number(readEnv('MAX_UPLOAD_BYTES') || 8 * 1024 * 1024)),
   },
   supabase: {
