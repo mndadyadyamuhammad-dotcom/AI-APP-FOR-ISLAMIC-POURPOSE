@@ -175,6 +175,38 @@ export interface GeneratedImage {
   createdAt: string;
 }
 
+export interface FreeTierReport {
+  verdict:
+    | 'no_key'
+    | 'key_invalid'
+    | 'free_tier_unavailable'
+    | 'model_unavailable'
+    | 'free_tier_ok'
+    | 'unknown';
+  summary: string;
+  detail?: string;
+  provider?: string | null;
+  providerId?: string | null;
+  configured: boolean;
+  keyEnv?: string;
+  requestedModel?: string;
+  workingModel?: string | null;
+  sample?: string;
+  remedy: string[];
+  verificationNotes?: string[];
+  modelsEndpoint?: { ok: boolean; status: number; modelCount: number; sample: string[]; detail: string };
+  models: Array<{
+    model: string;
+    listed: boolean | null;
+    status: number;
+    ok: boolean;
+    sample: string;
+    detail: string;
+  }>;
+  checkedAt: string;
+  latencyMs: number;
+}
+
 export interface AdminOverview {
   ai: AiStatus;
   storage: { mode: string; warning: string | null };
