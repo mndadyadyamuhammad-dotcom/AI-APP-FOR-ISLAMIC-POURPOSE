@@ -1,5 +1,24 @@
+import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { GEMINI_MODEL_FALLBACKS } from './providers.js';
+
+/**
+ * A non-reversible fingerprint of the configured key, so an administrator can
+ * confirm WHICH key the running container actually loaded (for example after
+ * replacing the value in Settings) without ever exposing the secret. Only the
+ * public prefix, the length and a truncated SHA-256 are reported.
+ */
+function keyFingerprint(key) {
+  const value = String(key || '');
+  if (!value) return { configured: false };
+  return {
+    configured: true,
+    prefix: value.slice(0, 3),
+    length: value.length,
+    sha256_8: crypto.createHash('sha256').update(value).digest('hex').slice(0, 8),
+    authKeyFormat: value.startsWith('AQ.'),
+  };
+}
 
 /**
  * Gemini free-tier eligibility diagnostics.
@@ -228,6 +247,7 @@ export async function probeGeminiFreeTier() {
     providerId: provider.id,
     configured: true,
     keyEnv: provider.keyEnv,
+    keyFingerprint: keyFingerprint(provider.apiKey),
     requestedModel: provider.model,
     modelsEndpoint: {
       ok: listResponse.ok,
