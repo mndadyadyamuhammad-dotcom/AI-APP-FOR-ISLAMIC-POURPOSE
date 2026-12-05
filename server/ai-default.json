@@ -1,0 +1,4 @@
+{
+  "providerId": "pollinations",
+  "note": "Ships with the app so a fresh deployment can answer chats without any API key. An owner choice in Administration, or the AI_PROVIDER environment variable, always takes priority over this default."
+}
