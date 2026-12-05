@@ -186,7 +186,7 @@ export function createFileStore() {
         .map((m) => ({ ...m }));
     },
 
-    async addMessage({ userId, conversationId, role, content }) {
+    async addMessage({ userId, conversationId, role, content, attachments = null, model = null, provider = null, tokens = null, error = null }) {
       return mutate((db) => {
         const message = {
           id: crypto.randomUUID(),
@@ -196,9 +196,67 @@ export function createFileStore() {
           content,
           createdAt: new Date().toISOString(),
         };
+        if (Array.isArray(attachments) && attachments.length > 0) message.attachments = attachments;
+        if (model) message.model = model;
+        if (provider) message.provider = provider;
+        if (tokens) message.tokens = tokens;
+        if (error) message.error = error;
         db.messages.push(message);
         return { ...message };
       });
+    },
+
+    async getMessage(userId, id) {
+      const db = await load();
+      const found = db.messages.find((m) => m.id === id && m.userId === userId);
+      return found ? { ...found } : null;
+    },
+
+    async updateMessage(userId, id, patch = {}) {
+      return mutate((db) => {
+        const message = db.messages.find((m) => m.id === id && m.userId === userId);
+        if (!message) return null;
+        if (typeof patch.content === 'string') message.content = patch.content;
+        if (patch.attachments !== undefined) message.attachments = patch.attachments;
+        if (patch.model !== undefined) message.model = patch.model;
+        if (patch.provider !== undefined) message.provider = patch.provider;
+        if (patch.tokens !== undefined) message.tokens = patch.tokens;
+        if (patch.error !== undefined) message.error = patch.error;
+        message.editedAt = new Date().toISOString();
+        return { ...message };
+      });
+    },
+
+    async deleteMessage(userId, id) {
+      return mutate((db) => {
+        const exists = db.messages.some((m) => m.id === id && m.userId === userId);
+        if (!exists) return false;
+        db.messages = db.messages.filter((m) => !(m.id === id && m.userId === userId));
+        return true;
+      });
+    },
+
+    /** Removes a message and everything after it (used when editing a prompt). */
+    async deleteMessagesFrom(userId, conversationId, messageId) {
+      return mutate((db) => {
+        const ordered = db.messages
+          .filter((m) => m.conversationId === conversationId && m.userId === userId)
+          .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+        const index = ordered.findIndex((m) => m.id === messageId);
+        if (index === -1) return 0;
+        const doomed = new Set(ordered.slice(index).map((m) => m.id));
+        const before = db.messages.length;
+        db.messages = db.messages.filter((m) => !doomed.has(m.id));
+        return before - db.messages.length;
+      });
+    },
+
+    async listProfiles() {
+      const db = await load();
+      return db.profiles
+        .slice()
+        .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+        .map(publicProfile);
     },
   };
 }
