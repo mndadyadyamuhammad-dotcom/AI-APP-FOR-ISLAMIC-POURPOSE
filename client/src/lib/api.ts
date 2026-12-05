@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   Conversation,
   Folder,
+  FreeTierReport,
   GeneratedImage,
   LanguageCode,
   MemoryItem,
