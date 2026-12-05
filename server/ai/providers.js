@@ -54,7 +54,7 @@ function providerFailure(status, bodyText, label) {
     // or billing enabled. Say that, instead of blaming the key.
     if (/free tier|billing|paid tier|project-unavailable|quota project/i.test(`${detail} ${snippet}`)) {
       return new AiError(
-        `${label} accepted the key, but this API project has no free-tier access. Enable billing on the project that owns the key (or use a key from a project that includes the free tier), then retry.`,
+        `${label} accepted the key, but this Google Cloud project is not eligible for the Gemini free tier. No payment is needed: open https://aistudio.google.com/apikey, create a key in a NEW AI Studio project, and save it as GOOGLE_API_KEY. The owner can confirm this in Administration → Check free-tier eligibility.`,
         { status: 402, code: 'ai_billing_required', detail },
       );
     }

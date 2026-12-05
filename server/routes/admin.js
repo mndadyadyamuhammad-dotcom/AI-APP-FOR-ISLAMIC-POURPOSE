@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { config } from '../config.js';
 import { store, storeMode, storeWarning } from '../store/index.js';
 import { getAiStatus, streamChat, AiError } from '../ai/providers.js';
+import { probeGeminiFreeTier } from '../ai/diagnostics.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError } from '../lib/http.js';
 
@@ -92,6 +93,14 @@ router.delete('/logs', async (req, res) => {
 });
 
 /** Live provider check so the owner can see the real status, not a guess. */
+router.get('/ai/diagnostics', async (req, res) => {
+  // Real provider calls: the models list plus a tiny generateContent per candidate
+  // model. This is the only reliable way to tell an ineligible project apart from
+  // a bad key or a retired model. The API key is never included in the response.
+  const report = await probeGeminiFreeTier();
+  res.json(report);
+});
+
 router.post('/test', async (req, res) => {
   const started = Date.now();
   try {
