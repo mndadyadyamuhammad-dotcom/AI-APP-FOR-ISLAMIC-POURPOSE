@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import type { AdminOverview } from '../lib/types';
+import type { AdminOverview, FreeTierReport } from '../lib/types';
 import { WorkspaceLayout } from '../components/WorkspaceLayout';
 import { AlertIcon, Spinner } from '../components/Loader';
 import { ShieldCheckIcon } from '../components/WorkspaceIcons';
@@ -22,6 +22,8 @@ export default function AdminPage() {
   const [forbidden, setForbidden] = useState(false);
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<TestResult | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [report, setReport] = useState<FreeTierReport | null>(null);
 
   const load = async () => {
     try {
@@ -56,6 +58,19 @@ export default function AdminPage() {
     }
   };
 
+  const checkFreeTier = async () => {
+    setChecking(true);
+    setReport(null);
+    try {
+      const result = await api.adminAiDiagnostics();
+      setReport(result);
+    } catch (checkError) {
+      setError(checkError instanceof Error ? checkError.message : 'The free-tier check could not run.');
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const clearLogs = async () => {
     if (!window.confirm('Clear the recorded error log?')) return;
     try {
@@ -74,11 +89,76 @@ export default function AdminPage() {
             <h1>Administration</h1>
             <p>Provider configuration, usage and error logs. API keys are never sent to the browser.</p>
           </div>
-          <button type="button" className="button button--primary" onClick={() => void runTest()} disabled={testing}>
-            {testing ? <Spinner size={16} /> : <ShieldCheckIcon size={16} />}
-            {testing ? 'Testing provider…' : 'Test AI provider'}
-          </button>
+          <div className="page__actions">
+            <button type="button" className="button" onClick={() => void checkFreeTier()} disabled={checking}>
+              {checking ? <Spinner size={16} /> : null}
+              {checking ? 'Checking free-tier eligibility…' : 'Check free-tier eligibility'}
+            </button>
+            <button type="button" className="button button--primary" onClick={() => void runTest()} disabled={testing}>
+              {testing ? <Spinner size={16} /> : <ShieldCheckIcon size={16} />}
+              {testing ? 'Testing provider…' : 'Test AI provider'}
+            </button>
+          </div>
         </header>
+
+        {report ? (
+          <section className={`banner ${report.verdict === 'free_tier_ok' ? 'banner--info' : 'banner--error'}`} role="status">
+            <div>
+              <strong>
+                {report.verdict === 'free_tier_ok'
+                  ? `Free-tier eligible — real answer received from ${report.workingModel}`
+                  : `Verdict: ${report.verdict.replace(/_/g, ' ')}`}
+              </strong>
+              <p>{report.summary}</p>
+              {report.detail ? <p className="muted">Provider said: {report.detail}</p> : null}
+
+              {report.models.length > 0 ? (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Model</th>
+                        <th>HTTP</th>
+                        <th>Result</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.models.map((entry) => (
+                        <tr key={entry.model}>
+                          <td>{entry.model}</td>
+                          <td>{entry.status}</td>
+                          <td>{entry.ok ? `OK — “${entry.sample}”` : entry.detail || 'No text returned'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+
+              {report.remedy.length > 0 ? (
+                <>
+                  <strong>Free (no billing) fix</strong>
+                  <ol>
+                    {report.remedy.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ol>
+                </>
+              ) : null}
+
+              {report.verificationNotes?.length ? (
+                <>
+                  <strong>About account verification</strong>
+                  <ul>
+                    {report.verificationNotes.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
 
         {forbidden ? (
           <div className="banner banner--warn" role="status">
