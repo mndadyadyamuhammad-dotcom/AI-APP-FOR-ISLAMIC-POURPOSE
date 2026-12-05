@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { WorkspaceProvider } from '../context/WorkspaceContext';
 import { Sidebar } from './Sidebar';
 import { MenuIcon } from './WorkspaceIcons';
 
@@ -29,8 +28,7 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <WorkspaceProvider>
-      <div className={`ws${collapsed ? ' ws--collapsed' : ''}${mobileOpen ? ' ws--open' : ''}`}>
+    <div className={`ws${collapsed ? ' ws--collapsed' : ''}${mobileOpen ? ' ws--open' : ''}`}>
         <button
           type="button"
           className="ws__scrim"
@@ -58,6 +56,5 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
           {children}
         </div>
       </div>
-    </WorkspaceProvider>
   );
 }
