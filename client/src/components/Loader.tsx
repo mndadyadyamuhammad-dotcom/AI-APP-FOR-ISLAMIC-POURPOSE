@@ -26,3 +26,5 @@ export function InlineLoader({ label }: { label: string }) {
     </span>
   );
 }
+
+export { AlertIcon } from './Icons';

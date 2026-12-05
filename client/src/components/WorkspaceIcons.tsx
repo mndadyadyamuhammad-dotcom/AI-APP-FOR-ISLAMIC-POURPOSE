@@ -228,3 +228,41 @@ export function CodeIcon(p: IconProps) {
     </svg>
   );
 }
+
+export function PlusIcon(p: IconProps) {
+  return (
+    <svg {...props(p)}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+export function SettingsIcon(p: IconProps) {
+  return (
+    <svg {...props(p)}>
+      <circle cx="12" cy="12" r="3.1" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 3 15a1.7 1.7 0 0 0-1.55-1H1a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 2.6 8.6a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 7 4.6h.09A1.7 1.7 0 0 0 8.6 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 2.9 1.2 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.6 1.51H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.4z" />
+    </svg>
+  );
+}
+
+export function SparkleIcon(p: IconProps) {
+  return (
+    <svg {...props(p)}>
+      <path d="M12 3l1.9 4.7L18.6 9.6l-4.7 1.9L12 16.2l-1.9-4.7L5.4 9.6l4.7-1.9z" />
+      <path d="M18 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" />
+    </svg>
+  );
+}
+
+export const SparklesIcon = SparkleIcon;
+
+export function TrashIcon(p: IconProps) {
+  return (
+    <svg {...props(p)}>
+      <path d="M4 7h16M9 7V4.8A.8.8 0 0 1 9.8 4h4.4a.8.8 0 0 1 .8.8V7" />
+      <path d="M6.5 7l.8 12.2a1.8 1.8 0 0 0 1.8 1.8h5.8a1.8 1.8 0 0 0 1.8-1.8L17.5 7" />
+      <path d="M10.5 11v6M13.5 11v6" />
+    </svg>
+  );
+}
