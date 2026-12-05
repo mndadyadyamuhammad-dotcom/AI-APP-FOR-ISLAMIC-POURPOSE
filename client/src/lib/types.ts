@@ -220,6 +220,8 @@ export interface AiProviderOption {
   model: string;
   defaultModel: string;
   supportsImages: boolean;
+  keyless?: boolean;
+  note?: string | null;
 }
 
 export interface AiProviderCatalog {
