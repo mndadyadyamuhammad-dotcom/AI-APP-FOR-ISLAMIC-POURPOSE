@@ -11,12 +11,15 @@ import authRoutes from './routes/auth.js';
 import conversationRoutes from './routes/conversations.js';
 import chatRoutes from './routes/chat.js';
 import accountRoutes from './routes/account.js';
+import workspaceRoutes from './routes/workspace.js';
+import uploadRoutes from './routes/uploads.js';
+import adminRoutes from './routes/admin.js';
 
 const app = express();
 
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '12mb' }));
 app.use(cookieParser());
 
 // Conservative security headers. The client loads no third-party resources, so
@@ -69,6 +72,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/account', accountRoutes);
+app.use('/api/workspace', workspaceRoutes);
+app.use('/api', uploadRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'not_found', message: 'Unknown API endpoint.' });
