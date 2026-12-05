@@ -172,6 +172,22 @@ function readPersistedProviderId() {
 
 let activeProviderId = readPersistedProviderId();
 
+// A committed default (server/ai-default.json) ships with the app so a fresh
+// deployment can answer chats without any key. It ranks BELOW an owner choice
+// and below the AI_PROVIDER environment variable, so both still win.
+const defaultProviderFile = path.join(here, 'ai-default.json');
+
+function readDefaultProviderId() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(defaultProviderFile, 'utf8'));
+    return typeof parsed?.providerId === 'string' && parsed.providerId ? parsed.providerId : null;
+  } catch {
+    return null;
+  }
+}
+
+const defaultProviderId = readDefaultProviderId();
+
 export function getActiveProviderId() {
   return activeProviderId;
 }
@@ -221,7 +237,9 @@ export function providerCatalog() {
 
 /** The provider the application is currently using, after runtime selection. */
 export function getActiveProvider() {
-  return resolveAiProvider(activeProviderId);
+  // Priority: the owner's saved choice, then AI_PROVIDER, then the shipped default.
+  const chosen = activeProviderId || (readEnv('AI_PROVIDER') ? null : defaultProviderId);
+  return resolveAiProvider(chosen);
 }
 
 /** Resolve one named provider regardless of which one is currently active. */
