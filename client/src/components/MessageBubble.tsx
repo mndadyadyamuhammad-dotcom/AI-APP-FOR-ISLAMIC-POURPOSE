@@ -40,6 +40,17 @@ function describeError(code?: string): string {
   }
 }
 
+/**
+ * Persisted failures store only the error code, while live stream failures carry a full
+ * error object. Resolve both shapes so a reloaded conversation keeps the actionable text
+ * instead of falling back to the generic message.
+ */
+function errorText(error?: { code?: string; message?: string } | string | null): string {
+  if (!error) return describeError(undefined);
+  if (typeof error === 'string') return describeError(error);
+  return error.message || describeError(error.code);
+}
+
 export function MessageBubble({
   message,
   assistantName,
@@ -119,7 +130,7 @@ export function MessageBubble({
             </span>
           ) : empty && failed ? (
             <p className="message__failed">
-              {message.error?.message || describeError(message.error?.code)}
+              {errorText(message.error)}
             </p>
           ) : (
             <Markdown>{message.content}</Markdown>
@@ -127,7 +138,7 @@ export function MessageBubble({
           {message.pending && !empty ? <span className="caret" aria-hidden="true" /> : null}
           {failed && !empty ? (
             <p className="message__failed">
-              {message.error?.message || describeError(message.error?.code)}
+              {errorText(message.error)}
             </p>
           ) : null}
         </div>
