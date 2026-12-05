@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { config } from '../config.js';
-import { GEMINI_MODEL_FALLBACKS } from './providers.js';
+import { GEMINI_MODEL_FALLBACKS, geminiAuthHeaders } from './providers.js';
 
 /**
  * A non-reversible fingerprint of the configured key, so an administrator can
@@ -81,7 +81,7 @@ function withTimeout(ms) {
   return { signal: controller.signal, clear: () => clearTimeout(timer) };
 }
 
-async function callGemini(provider, path, body) {
+async function callGemini(provider, path, body, authHeaders) {
   const request = withTimeout(PROBE_TIMEOUT_MS);
   try {
     const response = await fetch(`${provider.baseUrl}${path}`, {
@@ -89,7 +89,7 @@ async function callGemini(provider, path, body) {
       headers: {
         'Content-Type': 'application/json',
         // Header auth keeps the key out of URLs and access logs.
-        'x-goog-api-key': provider.apiKey,
+        ...(authHeaders || { 'x-goog-api-key': provider.apiKey }),
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: request.signal,
@@ -242,12 +242,42 @@ export async function probeGeminiFreeTier() {
     if (workingSample) break;
   }
 
+  /* 3. Does the credential TYPE matter? Google now issues `AQ.` auth keys as
+   * well as classic `AIza...` keys. Probe both header schemes so a credential
+   * mismatch is reported as such instead of being blamed on the project. */
+  const authSchemeProbe = [];
+  if (!workingModel) {
+    const probeModel = candidates[0];
+    for (const [schemeName, headers] of [
+      ['x-goog-api-key', { 'x-goog-api-key': provider.apiKey }],
+      ['authorization-bearer', { Authorization: `Bearer ${provider.apiKey}` }],
+    ]) {
+      const attempt = await callGemini(
+        provider,
+        `/models/${encodeURIComponent(probeModel)}:generateContent`,
+        { contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ready' }] }] },
+        headers,
+      );
+      const parsed = parseJson(attempt.text);
+      authSchemeProbe.push({
+        scheme: schemeName,
+        ok: attempt.ok,
+        status: attempt.status,
+        text: attempt.ok
+          ? textOf(parsed).slice(0, 80)
+          : errorMessageOf(parsed, attempt.text).slice(0, 240),
+      });
+      if (attempt.ok) break;
+    }
+  }
+
   const base = {
     provider: provider.label,
     providerId: provider.id,
     configured: true,
     keyEnv: provider.keyEnv,
     keyFingerprint: keyFingerprint(provider.apiKey),
+    authSchemeProbe,
     requestedModel: provider.model,
     modelsEndpoint: {
       ok: listResponse.ok,
