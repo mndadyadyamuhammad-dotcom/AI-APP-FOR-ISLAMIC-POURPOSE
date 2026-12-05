@@ -224,6 +224,7 @@ export const api = {
       '/api/admin/test',
       { method: 'POST' },
     ),
+  adminAiDiagnostics: () => request<FreeTierReport>('/api/admin/ai/diagnostics'),
 };
 
 export interface StreamHandlers {
