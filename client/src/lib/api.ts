@@ -1,5 +1,7 @@
 import type {
   AdminOverview,
+  AiProviderCatalog,
+  AiProviderOption,
   AppConfig,
   ChatMessage,
   Conversation,
@@ -226,6 +228,12 @@ export const api = {
       { method: 'POST' },
     ),
   adminAiDiagnostics: () => request<FreeTierReport>('/api/admin/ai/diagnostics'),
+  adminAiProviders: () => request<AiProviderCatalog>('/api/admin/ai/providers'),
+  adminSetProvider: (providerId: string) =>
+    request<{ ok: true; active: string | null; providers: AiProviderOption[] }>('/api/admin/ai/provider', {
+      method: 'POST',
+      body: JSON.stringify({ providerId }),
+    }),
 };
 
 export interface StreamHandlers {
