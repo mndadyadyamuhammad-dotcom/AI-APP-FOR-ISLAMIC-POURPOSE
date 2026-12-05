@@ -22,6 +22,13 @@ import { GEMINI_MODEL_FALLBACKS } from './providers.js';
 
 const PROBE_TIMEOUT_MS = 20_000;
 
+const PROJECT_INELIGIBLE_REMEDY = [
+  'Do NOT enable billing. Google states that upgrading this project to the paid tier is the only way to use the Gemini API with it, so leave the project as it is.',
+  'Free path: open https://aistudio.google.com/apikey and choose "Create API key" → "Create API key in new project". Free-tier eligibility is decided per Google Cloud project, so a brand-new AI Studio project is evaluated separately from this one.',
+  'If the new project shows "Verification needed", verify it from that same page — the mobile QR check is free.',
+  'Save the new key as GOOGLE_API_KEY in Settings → Environment variables, redeploy, then press "Check free-tier eligibility" here to confirm before chatting.',
+];
+
 const FREE_TIER_REMEDY = [
   'Open https://aistudio.google.com/projects and find the project that owns this key (an unverified project shows "Verification needed").',
   'Click "Verify project" (or open the verification link in the provider detail above), then click "Verify device".',
@@ -259,17 +266,20 @@ export async function probeGeminiFreeTier() {
   if (sawFreeTierProblem) {
     const verificationLink = verificationLinkOf(lastDetail);
     const projectNumber = projectNumberOf(lastDetail);
+    const reason = freeTierReason(lastDetail);
+    const needsVerification = reason === 'verification_required' || Boolean(verificationLink);
     return {
       ...base,
       verdict: 'free_tier_unavailable',
-      summary: verificationLink
-        ? 'The key is valid, but this Google Cloud project is not verified, so Google refuses free-tier requests. A free mobile QR check fixes it — no billing needed.'
-        : 'The key is accepted, but the Google Cloud project that owns it is not eligible for the Gemini free tier. Billing is not required to fix this.',
+      reason,
+      summary: needsVerification
+        ? 'The key is valid, but this Google Cloud project must be verified before Google will serve the free tier. A free mobile QR check fixes it — no billing needed.'
+        : 'The key is valid, but Google does not offer the Gemini free tier to this particular Google Cloud project. A new key inside the same project cannot fix that; the free path is a different Google Cloud project.',
       detail: lastDetail,
       verificationLink,
       projectNumber,
-      remedy: FREE_TIER_REMEDY,
-      verificationNotes: VERIFICATION_REMEDY,
+      remedy: needsVerification ? FREE_TIER_REMEDY : PROJECT_INELIGIBLE_REMEDY,
+      verificationNotes: needsVerification ? VERIFICATION_REMEDY : [],
     };
   }
 

@@ -185,6 +185,7 @@ export interface FreeTierReport {
     | 'unknown';
   summary: string;
   detail?: string;
+  reason?: 'verification_required' | 'project_ineligible' | 'unknown';
   verificationLink?: string;
   projectNumber?: string;
   provider?: string | null;
