@@ -1,4 +1,20 @@
-import type { AppConfig, ChatMessage, Conversation, LanguageCode, StreamMeta, ThemeMode, User } from './types';
+import type {
+  AdminOverview,
+  AppConfig,
+  ChatMessage,
+  Conversation,
+  Folder,
+  GeneratedImage,
+  LanguageCode,
+  MemoryItem,
+  Prefs,
+  PrefsResponse,
+  Project,
+  StreamMeta,
+  ThemeMode,
+  UploadRecord,
+  User,
+} from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -46,6 +62,29 @@ function json(method: string, body: unknown): RequestInit {
   return { method, body: JSON.stringify(body) };
 }
 
+async function download(path: string, filename: string) {
+  const response = await fetch(path, { credentials: 'same-origin' });
+  if (!response.ok) throw new ApiError('The export could not be prepared.', response.status);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export interface ConversationPatch {
+  title?: string;
+  pinned?: boolean;
+  archived?: boolean;
+  folderId?: string | null;
+  projectId?: string | null;
+  model?: string | null;
+}
+
 export const api = {
   config: () => request<AppConfig>('/api/config'),
 
@@ -63,18 +102,43 @@ export const api = {
       json('POST', { accessToken, password }),
     ),
 
-  conversations: () => request<{ conversations: Conversation[] }>('/api/conversations'),
+  conversations: (params: { archived?: boolean; projectId?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.archived !== undefined) query.set('archived', String(params.archived));
+    if (params.projectId) query.set('projectId', params.projectId);
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return request<{ conversations: Conversation[] }>(`/api/conversations${suffix}`);
+  },
+  searchConversations: (q: string) =>
+    request<{ conversations: Conversation[] }>(`/api/conversations/search?q=${encodeURIComponent(q)}`),
   conversation: (id: string) =>
     request<{ conversation: Conversation; messages: ChatMessage[] }>(
       `/api/conversations/${encodeURIComponent(id)}/messages`,
     ),
+  createConversation: (body: { title?: string; projectId?: string | null } = {}) =>
+    request<{ conversation: Conversation }>('/api/conversations', json('POST', body)),
   renameConversation: (id: string, title: string) =>
     request<{ conversation: Conversation }>(
       `/api/conversations/${encodeURIComponent(id)}`,
       json('PATCH', { title }),
     ),
+  updateConversation: (id: string, patch: ConversationPatch) =>
+    request<{ conversation: Conversation }>(
+      `/api/conversations/${encodeURIComponent(id)}`,
+      json('PATCH', patch),
+    ),
   deleteConversation: (id: string) =>
     request<{ ok: true }>(`/api/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  deleteMessage: (conversationId: string, messageId: string) =>
+    request<{ ok: true }>(
+      `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
+      { method: 'DELETE' },
+    ),
+  exportConversation: (id: string, format: 'md' | 'json', title: string) =>
+    download(
+      `/api/conversations/${encodeURIComponent(id)}/export?format=${format}`,
+      `${title.replace(/[^\w\- ]+/g, '').slice(0, 60) || 'conversation'}.${format === 'md' ? 'md' : 'json'}`,
+    ),
 
   updateProfile: (patch: { name?: string; language?: LanguageCode; theme?: ThemeMode }) =>
     request<{ user: User }>('/api/account', json('PATCH', patch)),
@@ -85,23 +149,107 @@ export const api = {
     ),
   deleteAllConversations: () =>
     request<{ ok: boolean; deleted: number }>('/api/account/conversations', { method: 'DELETE' }),
-  deleteAccount: (password: string) =>
-    request<{ ok: true }>('/api/account', json('DELETE', { password })),
+  deleteAccount: (password: string) => request<{ ok: true }>('/api/account', json('DELETE', { password })),
+
+  /* ------------------------------ workspace ------------------------------ */
+  prefs: () => request<PrefsResponse>('/api/workspace/prefs'),
+  savePrefs: (patch: Partial<Prefs>) => request<{ prefs: Prefs }>('/api/workspace/prefs', json('PATCH', patch)),
+
+  folders: () => request<{ folders: Folder[] }>('/api/workspace/folders'),
+  createFolder: (name: string) => request<{ folder: Folder }>('/api/workspace/folders', json('POST', { name })),
+  renameFolder: (id: string, name: string) =>
+    request<{ folder: Folder }>(`/api/workspace/folders/${encodeURIComponent(id)}`, json('PATCH', { name })),
+  deleteFolder: (id: string) =>
+    request<{ ok: true }>(`/api/workspace/folders/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  projects: () => request<{ projects: Project[] }>('/api/workspace/projects'),
+  project: (id: string) =>
+    request<{ project: Project; conversations: Conversation[] }>(
+      `/api/workspace/projects/${encodeURIComponent(id)}`,
+    ),
+  createProject: (body: { name: string; instructions?: string }) =>
+    request<{ project: Project }>('/api/workspace/projects', json('POST', body)),
+  updateProject: (id: string, body: { name?: string; instructions?: string }) =>
+    request<{ project: Project }>(`/api/workspace/projects/${encodeURIComponent(id)}`, json('PATCH', body)),
+  deleteProject: (id: string) =>
+    request<{ ok: true }>(`/api/workspace/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  addProjectFile: (id: string, uploadId: string) =>
+    request<{ project: Project }>(
+      `/api/workspace/projects/${encodeURIComponent(id)}/files`,
+      json('POST', { uploadId }),
+    ),
+
+  memories: (projectId?: string) =>
+    request<{ memories: MemoryItem[] }>(
+      `/api/workspace/memories${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`,
+    ),
+  createMemory: (text: string, projectId?: string | null) =>
+    request<{ memory: MemoryItem }>('/api/workspace/memories', json('POST', { text, projectId: projectId ?? null })),
+  updateMemory: (id: string, text: string) =>
+    request<{ memory: MemoryItem }>(`/api/workspace/memories/${encodeURIComponent(id)}`, json('PATCH', { text })),
+  deleteMemory: (id: string) =>
+    request<{ ok: true }>(`/api/workspace/memories/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  clearMemories: () => request<{ ok: true }>('/api/workspace/memories', { method: 'DELETE' }),
+
+  library: () =>
+    request<{ uploads: UploadRecord[]; images: GeneratedImage[] }>('/api/workspace/library'),
+
+  /* ------------------------------- uploads ------------------------------- */
+  uploadFile: async (file: File) => {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('The file could not be read.'));
+      reader.readAsDataURL(file);
+    });
+    const dataBase64 = dataUrl.includes(',') ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
+    return request<{ upload: UploadRecord }>(
+      '/api/uploads',
+      json('POST', { name: file.name, mime: file.type || 'application/octet-stream', dataBase64 }),
+    );
+  },
+  deleteUpload: (id: string) => request<{ ok: true }>(`/api/uploads/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  /* -------------------------------- images ------------------------------- */
+  images: () => request<{ images: GeneratedImage[]; available: boolean }>('/api/images'),
+  generateImage: (prompt: string) => request<{ image: GeneratedImage }>('/api/images', json('POST', { prompt })),
+  deleteImage: (id: string) => request<{ ok: true }>(`/api/images/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  /* -------------------------------- admin -------------------------------- */
+  adminOverview: () => request<AdminOverview>('/api/admin/overview'),
+  adminLogs: (limit = 50) => request<{ logs: AdminOverview['logs'] }>(`/api/admin/logs?limit=${limit}`),
+  adminClearLogs: () => request<{ ok: true }>('/api/admin/logs', { method: 'DELETE' }),
+  adminTest: () =>
+    request<{ ok: boolean; model?: string; latencyMs: number; sample?: string; code?: string; message?: string }>(
+      '/api/admin/test',
+      { method: 'POST' },
+    ),
 };
 
 export interface StreamHandlers {
   onMeta?: (meta: StreamMeta) => void;
   onDelta?: (text: string) => void;
   onDone?: (payload: { messageId: string; content: string }) => void;
-  onError?: (payload: { message: string; code?: string }) => void;
+  onError?: (payload: { message: string; code?: string; retryable?: boolean }) => void;
+}
+
+export interface StreamPayload {
+  conversationId?: string | null;
+  message?: string;
+  language?: LanguageCode;
+  model?: string;
+  projectId?: string | null;
+  attachments?: Array<{ uploadId: string; name?: string }>;
+  regenerate?: boolean;
+  editMessageId?: string;
 }
 
 /**
  * Streams one assistant answer from POST /api/chat using server-sent events.
- * The server keeps the provider key; the browser never sees it.
+ * The provider key stays on the server; the browser never receives it.
  */
 export async function streamChat(
-  payload: { conversationId?: string; message: string; language: LanguageCode },
+  payload: StreamPayload,
   handlers: StreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -116,14 +264,16 @@ export async function streamChat(
   if (!response.ok || !response.body) {
     let message = `The request failed (${response.status}).`;
     let code: string | undefined;
+    let retryable: boolean | undefined;
     try {
-      const data = (await response.json()) as { message?: string; error?: string };
+      const data = (await response.json()) as { message?: string; error?: string; retryable?: boolean };
       message = data.message || message;
       code = data.error;
+      retryable = data.retryable;
     } catch {
       /* non-JSON error body */
     }
-    handlers.onError?.({ message, code });
+    handlers.onError?.({ message, code, retryable });
     return;
   }
 
@@ -167,6 +317,7 @@ export async function streamChat(
             handlers.onError?.({
               message: String(data.message ?? 'The AI provider could not complete this request.'),
               code: typeof data.code === 'string' ? data.code : undefined,
+              retryable: typeof data.retryable === 'boolean' ? data.retryable : undefined,
             });
           }
         }
@@ -180,6 +331,7 @@ export async function streamChat(
     handlers.onError?.({
       message: 'The response ended before it was complete. Please try again.',
       code: 'stream_interrupted',
+      retryable: true,
     });
   }
 }
