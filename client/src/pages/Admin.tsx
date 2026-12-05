@@ -1,0 +1,219 @@
+import { useEffect, useState } from 'react';
+import { api } from '../lib/api';
+import type { AdminOverview } from '../lib/types';
+import { WorkspaceLayout } from '../components/WorkspaceLayout';
+import { AlertIcon, Spinner } from '../components/Loader';
+import { ShieldCheckIcon } from '../components/WorkspaceIcons';
+
+interface TestResult {
+  ok: boolean;
+  model?: string;
+  latencyMs?: number;
+  sample?: string;
+  code?: string;
+  message?: string;
+  retryable?: boolean;
+}
+
+export default function AdminPage() {
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [test, setTest] = useState<TestResult | null>(null);
+
+  const load = async () => {
+    try {
+      const data = await api.adminOverview();
+      setOverview(data);
+    } catch (loadError) {
+      const message = loadError instanceof Error ? loadError.message : 'The admin overview could not load.';
+      setError(message);
+      if (message.toLowerCase().includes('owner') || message.toLowerCase().includes('forbidden')) setForbidden(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const runTest = async () => {
+    setTesting(true);
+    setTest(null);
+    try {
+      const result = await api.adminTest();
+      setTest(result as TestResult);
+    } catch (testError) {
+      setTest({
+        ok: false,
+        message: testError instanceof Error ? testError.message : 'The provider test could not run.',
+      });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const clearLogs = async () => {
+    if (!window.confirm('Clear the recorded error log?')) return;
+    try {
+      await api.adminClearLogs();
+      setOverview((current) => (current ? { ...current, logs: [] } : current));
+    } catch (clearError) {
+      setError(clearError instanceof Error ? clearError.message : 'The log could not be cleared.');
+    }
+  };
+
+  return (
+    <WorkspaceLayout>
+      <div className="page">
+        <header className="page__head">
+          <div>
+            <h1>Administration</h1>
+            <p>Provider configuration, usage and error logs. API keys are never sent to the browser.</p>
+          </div>
+          <button type="button" className="button button--primary" onClick={() => void runTest()} disabled={testing}>
+            {testing ? <Spinner size={16} /> : <ShieldCheckIcon size={16} />}
+            {testing ? 'Testing provider…' : 'Test AI provider'}
+          </button>
+        </header>
+
+        {forbidden ? (
+          <div className="banner banner--warn" role="status">
+            <AlertIcon size={18} />
+            <div>
+              <strong>Owner access only</strong>
+              <p>
+                This area is limited to the application owner. Set <code>OWNER_EMAILS</code> in the environment to include your
+                account, or sign in with the first registered account.
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {error && !forbidden ? (
+          <div className="banner banner--error" role="alert">
+            <AlertIcon size={18} />
+            <p>{error}</p>
+          </div>
+        ) : null}
+
+        {test ? (
+          <div className={`banner ${test.ok ? 'banner--info' : 'banner--error'}`} role="status">
+            <div>
+              <strong>{test.ok ? `Provider responded (${test.model})` : `Provider test failed: ${test.code || 'error'}`}</strong>
+              <p>
+                {test.ok
+                  ? `${test.latencyMs} ms · “${test.sample}”`
+                  : `${test.message || 'No detail returned.'}${test.retryable ? ' This is usually temporary.' : ''}`}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {loading ? (
+          <div className="page__loading">
+            <Spinner />
+            <span>Loading administration data…</span>
+          </div>
+        ) : overview ? (
+          <div className="stack">
+            <div className="grid grid--3">
+              <article className="card stat">
+                <span className="stat__label">AI provider</span>
+                <strong className="stat__value">{overview.ai.configured ? overview.ai.provider : 'Not configured'}</strong>
+                <small>{overview.ai.model || '—'}</small>
+              </article>
+              <article className="card stat">
+                <span className="stat__label">Total tokens</span>
+                <strong className="stat__value">{overview.usage.totalTokens.toLocaleString()}</strong>
+                <small>
+                  {overview.usage.promptTokens.toLocaleString()} in · {overview.usage.outputTokens.toLocaleString()} out
+                </small>
+              </article>
+              <article className="card stat">
+                <span className="stat__label">Storage</span>
+                <strong className="stat__value">{overview.storage.mode}</strong>
+                <small>{overview.storage.warning || 'Healthy'}</small>
+              </article>
+              <article className="card stat">
+                <span className="stat__label">Users</span>
+                <strong className="stat__value">{overview.counts.users}</strong>
+                <small>Registered accounts</small>
+              </article>
+              <article className="card stat">
+                <span className="stat__label">Conversations</span>
+                <strong className="stat__value">{overview.counts.conversations}</strong>
+                <small>{overview.counts.messages} messages</small>
+              </article>
+              <article className="card stat">
+                <span className="stat__label">Limits</span>
+                <strong className="stat__value">{Math.round(overview.limits.maxUploadBytes / (1024 * 1024))} MB</strong>
+                <small>Upload limit · {Math.round(overview.limits.aiTimeoutMs / 1000)} s AI timeout</small>
+              </article>
+            </div>
+
+            <section className="card">
+              <h2>Users</h2>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Conversations</th>
+                      <th>Messages</th>
+                      <th>Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overview.users.map((user) => (
+                      <tr key={user.id}>
+                        <td>{user.name}</td>
+                        <td>{user.email}</td>
+                        <td>{user.conversations}</td>
+                        <td>{user.messages}</td>
+                        <td>{user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="card">
+              <div className="card__head">
+                <h2>Error log</h2>
+                {overview.logs.length > 0 ? (
+                  <button type="button" className="chip-button" onClick={() => void clearLogs()}>
+                    Clear log
+                  </button>
+                ) : null}
+              </div>
+              {overview.logs.length === 0 ? (
+                <p className="muted">No recorded failures. Provider errors appear here with their code.</p>
+              ) : (
+                <ul className="list list--compact">
+                  {overview.logs.map((log) => (
+                    <li key={log.id} className="list__item">
+                      <span>
+                        <strong>
+                          {log.code} · {log.level}
+                        </strong>
+                        <small>
+                          {new Date(log.createdAt).toLocaleString()} — {log.message}
+                        </small>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        ) : null}
+      </div>
+    </WorkspaceLayout>
+  );
+}

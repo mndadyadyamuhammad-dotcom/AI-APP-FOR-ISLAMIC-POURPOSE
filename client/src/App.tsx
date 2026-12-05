@@ -4,6 +4,13 @@ import { AppProvider, useApp } from './context/AppContext';
 import LandingPage from './pages/Landing';
 import ChatPage from './pages/Chat';
 import SettingsPage from './pages/Settings';
+import CustomizePage from './pages/Customize';
+import ProjectsPage from './pages/Projects';
+import LibraryPage from './pages/Library';
+import ToolsPage from './pages/Tools';
+import ImagesPage from './pages/Images';
+import MemoryPage from './pages/Memory';
+import AdminPage from './pages/Admin';
 import NotFoundPage from './pages/NotFound';
 import PrivacyPage from './pages/Privacy';
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/Auth';
@@ -86,6 +93,62 @@ export default function App() {
           element={
             <Protected>
               <ChatPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/customize"
+          element={
+            <Protected>
+              <CustomizePage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/projects"
+          element={
+            <Protected>
+              <ProjectsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/library"
+          element={
+            <Protected>
+              <LibraryPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/tools"
+          element={
+            <Protected>
+              <ToolsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/images"
+          element={
+            <Protected>
+              <ImagesPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/memory"
+          element={
+            <Protected>
+              <MemoryPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <Protected>
+              <AdminPage />
             </Protected>
           }
         />
