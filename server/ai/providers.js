@@ -56,9 +56,9 @@ function providerFailure(status, bodyText, label) {
       const verifyMatch = `${detail}`.match(/https:\/\/aistudio\.google\.com\/verify[^\s"'<>]*/i);
       const verifyLink = verifyMatch ? verifyMatch[0].replace(/[.,)]+$/, '') : '';
       return new AiError(
-        `${label} is refusing free-tier requests because this Google Cloud project is not verified. This is free to fix — no billing needed. ${
-          verifyLink ? `Verify the project here: ${verifyLink} ` : 'Open https://aistudio.google.com/projects and click "Verify project". '
-        }You will scan a QR code with an Android phone or an iPhone (iOS 16.4+), then retry. The owner can also run Administration → Check free-tier eligibility.`,
+        verifyLink
+          ? `${label} needs this Google Cloud project verified before it will serve the free tier. This is free and needs no billing: open ${verifyLink} and scan the QR code with an Android phone or an iPhone (iOS 16.4+), then retry.`
+          : `${label} refused this request because the Google Cloud project that owns the key cannot use the free tier. The key and network are fine — the project is the problem. The owner can open Administration → Check free-tier eligibility to see Google\'s exact reason and the free remedy.`,
         { status: 402, code: 'ai_billing_required', detail },
       );
     }
