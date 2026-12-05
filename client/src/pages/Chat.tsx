@@ -29,8 +29,6 @@ export default function ChatPage() {
     prefs,
     aiStatus,
     refreshConversations,
-    upsertConversation,
-    patchConversation,
     conversations,
   } = useWorkspace();
 
