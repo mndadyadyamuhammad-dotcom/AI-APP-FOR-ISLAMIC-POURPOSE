@@ -227,7 +227,7 @@ export default function AdminPage() {
             </div>
             <p className="muted">
               Choose which configured provider answers chats. Gemini stays available as an option — switching never deletes a key.
-              Providers without a key are disabled until that key is added.
+              Providers without a key are disabled until that key is added. The key-free option needs no setup but is rate limited.
             </p>
             <label className="field">
               <span>Provider</span>
@@ -241,6 +241,11 @@ export default function AdminPage() {
                 ))}
               </select>
             </label>
+            {providers.find((option) => option.id === activeProvider)?.note ? (
+              <p className="muted" role="note">
+                {providers.find((option) => option.id === activeProvider)?.note}
+              </p>
+            ) : null}
             <div className="page__actions">
               <button
                 type="button"
