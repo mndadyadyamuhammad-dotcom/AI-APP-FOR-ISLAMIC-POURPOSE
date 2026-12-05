@@ -210,6 +210,23 @@ export interface FreeTierReport {
   latencyMs: number;
 }
 
+export interface AiProviderOption {
+  id: string;
+  label: string;
+  api: string;
+  keyEnv: string | null;
+  keyEnvs: string[];
+  configured: boolean;
+  model: string;
+  defaultModel: string;
+  supportsImages: boolean;
+}
+
+export interface AiProviderCatalog {
+  active: string | null;
+  providers: AiProviderOption[];
+}
+
 export interface AdminOverview {
   ai: AiStatus;
   storage: { mode: string; warning: string | null };
