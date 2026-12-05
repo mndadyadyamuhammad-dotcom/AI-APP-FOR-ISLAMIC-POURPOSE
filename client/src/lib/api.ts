@@ -113,7 +113,7 @@ export const api = {
     request<{ conversations: Conversation[] }>(`/api/conversations/search?q=${encodeURIComponent(q)}`),
   conversation: (id: string) =>
     request<{ conversation: Conversation; messages: ChatMessage[] }>(
-      `/api/conversations/${encodeURIComponent(id)}/messages`,
+      `/api/conversations/${encodeURIComponent(id)}`,
     ),
   createConversation: (body: { title?: string; projectId?: string | null } = {}) =>
     request<{ conversation: Conversation }>('/api/conversations', json('POST', body)),
