@@ -72,6 +72,20 @@ const providerCandidates = [
     baseUrl: 'https://api.mistral.ai/v1',
     api: 'openai',
   },
+  {
+    // A key-free public endpoint, kept strictly opt-in: resolveAiProvider only
+    // returns it when the owner selects it by id, so user messages are never
+    // sent to a third party by default.
+    id: 'pollinations',
+    label: 'Pollinations (free, no key)',
+    keyEnvs: [],
+    modelEnv: 'POLLINATIONS_MODEL',
+    defaultModel: 'openai',
+    baseUrl: 'https://text.pollinations.ai/openai',
+    api: 'openai',
+    keyless: true,
+    note: 'Free public endpoint: no API key needed, but it allows about one reply every 45 seconds per IP and messages are processed by a third-party service. Groq or OpenRouter are better for regular use.',
+  },
 ];
 
 function buildCustomProvider() {
@@ -108,6 +122,22 @@ function resolveAiProvider(explicitId) {
     : providerCandidates;
 
   for (const candidate of ordered) {
+    if (candidate.keyless) {
+      // Never auto-selected: only an explicit choice (saved selection or
+      // AI_PROVIDER) may route traffic to a key-free third-party endpoint.
+      if (preferred !== candidate.id) continue;
+      return {
+        id: candidate.id,
+        label: candidate.label,
+        api: candidate.api,
+        baseUrl: candidate.baseUrl.replace(/\/+$/, ''),
+        apiKey: '',
+        keyEnv: null,
+        keyless: true,
+        note: candidate.note || null,
+        model: readEnv(candidate.modelEnv) || candidate.defaultModel,
+      };
+    }
     const keyEnv = candidate.keyEnvs.find((name) => readEnv(name));
     if (!keyEnv) continue;
     return {
@@ -164,7 +194,9 @@ export function providerCatalog() {
       api: candidate.api,
       keyEnv,
       keyEnvs: candidate.keyEnvs,
-      configured: Boolean(keyEnv),
+      configured: candidate.keyless ? true : Boolean(keyEnv),
+      keyless: Boolean(candidate.keyless),
+      note: candidate.note || null,
       model: readEnv(candidate.modelEnv) || candidate.defaultModel,
       defaultModel: candidate.defaultModel,
       supportsImages: candidate.api === 'gemini',
@@ -199,6 +231,19 @@ export function providerById(id) {
   if (wanted === 'custom') return buildCustomProvider();
   const candidate = providerCandidates.find((c) => c.id === wanted);
   if (!candidate) return null;
+  if (candidate.keyless) {
+    return {
+      id: candidate.id,
+      label: candidate.label,
+      api: candidate.api,
+      baseUrl: candidate.baseUrl.replace(/\/+$/, ''),
+      apiKey: '',
+      keyEnv: null,
+      keyless: true,
+      note: candidate.note || null,
+      model: readEnv(candidate.modelEnv) || candidate.defaultModel,
+    };
+  }
   const keyEnv = candidate.keyEnvs.find((name) => readEnv(name));
   if (!keyEnv) return null;
   return {
