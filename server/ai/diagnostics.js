@@ -98,9 +98,24 @@ function errorMessageOf(parsed, text) {
 }
 
 function looksLikeFreeTierProblem(detail) {
-  return /free tier|billing|paid tier|quota project|project-unavailable|not available for this project/i.test(
+  return /free tier|billing|paid tier|quota project|project-unavailable|not available for this project|FREE_TIER_VERIFICATION_REQUIRED/i.test(
     String(detail || ''),
   );
+}
+
+/**
+ * Google documents two different 403 causes with two different remedies:
+ *  - FREE_TIER_VERIFICATION_REQUIRED -> free mobile QR check, same key works.
+ *  - "free tier is not available for this project" -> the PROJECT itself is not
+ *    eligible; another key in the same project cannot fix it, and Google's only
+ *    stated remedy for that project is the paid tier.
+ * Conflating them would tell the user to scan a QR code that cannot help.
+ */
+function freeTierReason(detail) {
+  const text = String(detail || '');
+  if (/FREE_TIER_VERIFICATION_REQUIRED|must be verified/i.test(text)) return 'verification_required';
+  if (/not available for this project|not eligible|no free tier/i.test(text)) return 'project_ineligible';
+  return 'unknown';
 }
 
 function looksLikeBadKey(detail) {
