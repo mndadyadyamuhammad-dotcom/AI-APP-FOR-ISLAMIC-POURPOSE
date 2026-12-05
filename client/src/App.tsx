@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { WorkspaceProvider } from './context/WorkspaceContext';
 import LandingPage from './pages/Landing';
 import ChatPage from './pages/Chat';
 import SettingsPage from './pages/Settings';
@@ -20,7 +21,7 @@ function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useApp();
   if (loading) return <PageLoader label="Preparing your workspace…" />;
   if (!user) return <Navigate to="/login" replace />;
-  return <>{children}</>;
+  return <WorkspaceProvider>{children}</WorkspaceProvider>;
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
