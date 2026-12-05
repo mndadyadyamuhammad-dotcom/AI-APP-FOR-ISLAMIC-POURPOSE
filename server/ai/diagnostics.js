@@ -23,10 +23,12 @@ import { GEMINI_MODEL_FALLBACKS } from './providers.js';
 const PROBE_TIMEOUT_MS = 20_000;
 
 const PROJECT_INELIGIBLE_REMEDY = [
-  'Do NOT enable billing. Google states that upgrading this project to the paid tier is the only way to use the Gemini API with it, so leave the project as it is.',
-  'Free path: open https://aistudio.google.com/apikey and choose "Create API key" → "Create API key in new project". Free-tier eligibility is decided per Google Cloud project, so a brand-new AI Studio project is evaluated separately from this one.',
-  'If the new project shows "Verification needed", verify it from that same page — the mobile QR check is free.',
-  'Save the new key as GOOGLE_API_KEY in Settings → Environment variables, redeploy, then press "Check free-tier eligibility" here to confirm before chatting.',
+  'Do NOT enable billing. This is not a payment problem you can fix by paying, and you asked to stay on the free tier — leave the project as it is.',
+  'This 403 is a flag on the Google Cloud project itself, not a bad key: the same key still lists models, but every generateContent call is refused. Creating another key inside the SAME project will hit the same flag.',
+  'Free step 1: open https://aistudio.google.com/apikey and read the status badge next to the project. "Verification needed" means the free mobile QR check applies. "Unavailable" or "Restricted" means the project is flagged and a new key in it cannot help.',
+  'Free step 2 (flagged project): create a separate project with "Create API key" → "Create API key in new project". Google decides free-tier eligibility per Google Cloud project, so a new project is judged independently.',
+  'Free step 3 (if the new project is flagged too): request a free-tier eligibility review in Google\'s Gemini API forum at https://discuss.ai.google.dev — this is a review request, not a payment, and it is the path Google support asks flagged projects to use.',
+  'Save the resulting key as GOOGLE_API_KEY in Settings → Environment variables, redeploy, then press "Check free-tier eligibility" here to confirm real text comes back before chatting.',
 ];
 
 const FREE_TIER_REMEDY = [
