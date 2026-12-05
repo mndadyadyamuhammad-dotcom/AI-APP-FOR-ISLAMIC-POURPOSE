@@ -7,14 +7,6 @@
   "workspaces": [
     "client"
   ],
-  "overrides": {
-    "rehype-katex": {
-      "katex": "$katex"
-    },
-    "micromark-extension-math": {
-      "katex": "$katex"
-    }
-  },
   "engines": {
     "node": ">=20.19"
   },
