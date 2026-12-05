@@ -129,8 +129,21 @@ export const config = {
   sessionSecretGenerated: generatedSecret,
   ai: {
     provider: resolveAiProvider(),
+    // A server-side deadline so a stalled provider can never hang a request.
+    timeoutMs: Math.max(10_000, Number(readEnv('AI_TIMEOUT_MS') || 120_000)),
     requiredKeyHint:
       'GOOGLE_API_KEY for Google Gemini (or GEMINI_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, DEEPSEEK_API_KEY, MISTRAL_API_KEY, or AI_API_KEY with AI_BASE_URL)',
+  },
+  // Comma-separated list of administrator emails. When empty, the earliest
+  // registered account is treated as the owner so a fresh install still has an
+  // administrator without extra configuration.
+  ownerEmails: readEnv('OWNER_EMAILS')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean),
+  uploads: {
+    dir: path.join(readEnv('DATA_DIR') || path.join(here, 'data'), 'uploads'),
+    maxBytes: Math.max(1024, Number(readEnv('MAX_UPLOAD_BYTES') || 8 * 1024 * 1024)),
   },
   supabase: {
     url: supabaseUrl,
