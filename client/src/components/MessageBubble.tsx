@@ -22,7 +22,7 @@ function describeError(code?: string): string {
     case 'ai_auth':
       return 'The AI provider rejected the API key.';
     case 'ai_billing_required':
-      return 'The AI provider project has no active billing or free-tier quota.';
+      return 'Google needs this project verified before it will serve the free tier. Verifying is free: scan the QR code with a phone, then retry.';
     case 'ai_quota':
       return 'The AI provider quota is exhausted. Try again later.';
     case 'ai_rate_limited':

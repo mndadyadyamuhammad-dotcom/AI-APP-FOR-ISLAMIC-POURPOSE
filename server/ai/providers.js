@@ -53,8 +53,12 @@ function providerFailure(status, bodyText, label) {
     // A valid key is still refused when the provider project has no free tier
     // or billing enabled. Say that, instead of blaming the key.
     if (/free tier|billing|paid tier|project-unavailable|quota project/i.test(`${detail} ${snippet}`)) {
+      const verifyMatch = `${detail}`.match(/https:\/\/aistudio\.google\.com\/verify[^\s"'<>]*/i);
+      const verifyLink = verifyMatch ? verifyMatch[0].replace(/[.,)]+$/, '') : '';
       return new AiError(
-        `${label} accepted the key, but this Google Cloud project is not eligible for the Gemini free tier. No payment is needed: open https://aistudio.google.com/apikey, create a key in a NEW AI Studio project, and save it as GOOGLE_API_KEY. The owner can confirm this in Administration → Check free-tier eligibility.`,
+        `${label} is refusing free-tier requests because this Google Cloud project is not verified. This is free to fix — no billing needed. ${
+          verifyLink ? `Verify the project here: ${verifyLink} ` : 'Open https://aistudio.google.com/projects and click "Verify project". '
+        }You will scan a QR code with an Android phone or an iPhone (iOS 16.4+), then retry. The owner can also run Administration → Check free-tier eligibility.`,
         { status: 402, code: 'ai_billing_required', detail },
       );
     }
