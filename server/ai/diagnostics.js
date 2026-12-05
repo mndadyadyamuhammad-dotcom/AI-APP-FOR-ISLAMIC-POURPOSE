@@ -28,7 +28,7 @@ const PROJECT_INELIGIBLE_REMEDY = [
   'Free step 1: open https://aistudio.google.com/apikey and read the status badge next to the project. "Verification needed" means the free mobile QR check applies. "Unavailable" or "Restricted" means the project is flagged and a new key in it cannot help.',
   'Free step 2 (flagged project): create a separate project with "Create API key" → "Create API key in new project". Google decides free-tier eligibility per Google Cloud project, so a new project is judged independently.',
   'Free step 3 (if the new project is flagged too): request a free-tier eligibility review in Google\'s Gemini API forum at https://discuss.ai.google.dev — this is a review request, not a payment, and it is the path Google support asks flagged projects to use.',
-  'Save the resulting key as GOOGLE_API_KEY in Settings → Environment variables, redeploy, then press "Check free-tier eligibility" here to confirm real text comes back before chatting.',
+  'Save the resulting key as GEMINI_API_KEY (or GOOGLE_API_KEY) in Settings → Environment variables, redeploy, then press "Check free-tier eligibility" here to confirm real text comes back before chatting.',
 ];
 
 const FREE_TIER_REMEDY = [
@@ -161,7 +161,7 @@ export async function probeGeminiFreeTier() {
         ? 'The configured provider is not Google Gemini, so Gemini free-tier checks do not apply.'
         : 'No AI provider key is saved on the server yet.',
       remedy: [
-        'Open https://aistudio.google.com/apikey, create a free API key, and save it as GOOGLE_API_KEY in Settings → Environment variables.',
+        'Open https://aistudio.google.com/apikey, create a free API key, and save it as GEMINI_API_KEY (or GOOGLE_API_KEY) in Settings → Environment variables.',
       ],
       models: [],
       checkedAt: new Date().toISOString(),
@@ -260,7 +260,7 @@ export async function probeGeminiFreeTier() {
       detail: lastDetail,
       remedy: [
         'Open https://aistudio.google.com/apikey and confirm the key still exists (keys can be deleted or restricted).',
-        'Create a new key and save it as GOOGLE_API_KEY in Settings → Environment variables, then redeploy.',
+        'Create a new key and save it as GEMINI_API_KEY (or GOOGLE_API_KEY) in Settings → Environment variables, then redeploy.',
       ],
     };
   }
